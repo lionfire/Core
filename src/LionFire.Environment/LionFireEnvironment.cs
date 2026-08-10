@@ -242,6 +242,33 @@ public partial class LionFireEnvironment
 
     #endregion
   
+    #region App identity
+
+    // Restored 2026-08: these were LionEnvironment.LionAppName / .LionAppDisplayName on the
+    // pre-net10 environment class, set once at startup (see each app's Program.Main) and read by
+    // the shell for window titles and the splash screen. They were dropped in the rename to
+    // LionFireEnvironment with no replacement.
+
+    /// <summary>Short, path-safe app name. Defaults to the entry assembly's name.</summary>
+    [Obsolete("Brought back for Gaxastar")]
+    public static string LionAppName
+    {
+        get => lionAppName ??= System.Reflection.Assembly.GetEntryAssembly()?.GetName()?.Name ?? "LionFire";
+        set => lionAppName = value;
+    }
+    private static string lionAppName;
+
+    /// <summary>Human-facing app name, shown in title bars. Defaults to <see cref="LionAppName"/>.</summary>
+    [Obsolete("Brought back for Gaxastar")]
+    public static string LionAppDisplayName
+    {
+        get => lionAppDisplayName ?? LionAppName;
+        set => lionAppDisplayName = value;
+    }
+    private static string lionAppDisplayName;
+
+    #endregion
+
     public static class Compilation
     {
         public static string BuildType { get; set; } = "(unknown)";

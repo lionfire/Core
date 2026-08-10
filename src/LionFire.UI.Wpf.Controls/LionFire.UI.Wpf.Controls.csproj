@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <NeutralLanguage>en-US</NeutralLanguage>
   </PropertyGroup>
@@ -37,7 +37,7 @@
     <Page Remove="Resources\JButton.xaml" />
     <Page Remove="Resources\LionButtons.xaml" />
     <Page Remove="Resources\LionListBox.xaml" />
-    <Page Remove="Resources\ListBox.Blend.xaml" />
+    <Page Remove="Resources\Listbox.Blend.xaml" />
     <Page Remove="Resources\Palette.xaml" />
     <Page Remove="Resources\RoundedButton.xaml" />
     <Page Remove="Resources\Scrollbar.xaml" />
@@ -122,7 +122,7 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Resource>
-    <Resource Include="Resources\ListBox.Blend.xaml">
+    <Resource Include="Resources\Listbox.Blend.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Resource>

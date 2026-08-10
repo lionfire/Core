@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Port of the LionFire.Avalon (net4.8) shell subsystem to net10.
+
+    LionFire.Avalon itself cannot be migrated: it depends on a set of .NET Framework-only WPF
+    packages with no .NET Core successor (Prism 4, AvalonDock 1.2, Odyssey, Transitionals,
+    Blacklight.WPFControls, J832, System.Activities.Presentation). The shell subsystem, however,
+    does not use those - so it is lifted out into this project rather than dragging the other
+    ~26k lines of widgets along with it.
+
+    Note LionFire.UI.Wpf.Controls contains a separate, DI-oriented rewrite of this same subsystem
+    (Shell/WpfShell.cs and friends) which is entirely disabled behind #if TOPORT. That is the
+    intended long-term successor. This project is the faithful port, so the legacy shells that
+    depend on the old surface (Gaxastar, Dycen, LionRing, TimeTracker) can build and run again.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>LionFire</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS0067;CS0169;CS0414;CS0649</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LionFire.UI.Wpf\LionFire.UI.Wpf.csproj" />
+    <ProjectReference Include="..\LionFire.UI.Wpf.Controls\LionFire.UI.Wpf.Controls.csproj" />
+    <!-- IDocumentTab (tab lifetime contract used by ShellContentPresenter) -->
+    <ProjectReference Include="..\LionFire.UI.Entities\LionFire.UI.Entities.csproj" />
+  </ItemGroup>
+
+</Project>
