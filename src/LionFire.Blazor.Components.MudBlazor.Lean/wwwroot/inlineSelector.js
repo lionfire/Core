@@ -13,16 +13,29 @@
 // space. A ResizeObserver re-places the indicator when the row reflows (window
 // resize, late-loading items, font swaps, wrapping).
 
-const observers = new WeakMap();
+const observers = new WeakMap(); // container -> { resize, mutation }
 
 export function init(container, indicator) {
     if (!container || !indicator) return;
     place(container, indicator, false);
-    if (typeof ResizeObserver !== 'undefined' && !observers.has(container)) {
-        const ro = new ResizeObserver(() => place(container, indicator, true));
-        ro.observe(container);
-        observers.set(container, ro);
+    if (observers.has(container)) return;
+
+    const entry = {};
+    if (typeof ResizeObserver !== 'undefined') {
+        entry.resize = new ResizeObserver(() => place(container, indicator, true));
+        entry.resize.observe(container);
     }
+    // The selected button is whichever carries .inline-selector-item-selected, and Blazor can move that
+    // class in a render batch that lands after the one init/update were sent for (a parent restoring its
+    // saved selection right after first render does exactly that), at which point the server-side
+    // "already placed" bookkeeping believes the highlight is current and sends no update. Following the
+    // DOM class itself keeps the highlight on the selected button whatever order those calls arrive in.
+    // place() only writes style, which this observer does not watch, so it cannot re-trigger itself.
+    if (typeof MutationObserver !== 'undefined') {
+        entry.mutation = new MutationObserver(() => place(container, indicator, true));
+        entry.mutation.observe(container, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    }
+    observers.set(container, entry);
 }
 
 export function update(container, indicator) {
@@ -56,6 +69,10 @@ function place(container, indicator, animate) {
 }
 
 export function dispose(container) {
-    const ro = observers.get(container);
-    if (ro) { ro.disconnect(); observers.delete(container); }
+    const entry = observers.get(container);
+    if (entry) {
+        entry.resize?.disconnect();
+        entry.mutation?.disconnect();
+        observers.delete(container);
+    }
 }
