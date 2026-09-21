@@ -30,8 +30,10 @@ public sealed class ThemeService : IThemeService
     public double BackgroundBrightness => _brightness;
     public bool IsDark => LionFireThemes.IsDarkTheme(_theme);
 
+    // Contrast text is fixed on the (fresh, per-call) catalog theme, so the brightness copy inherits it.
     public MudTheme EffectiveTheme =>
-        LionFireThemes.WithBackgroundBrightness(LionFireThemes.GetTheme(_theme), _brightness);
+        LionFireThemes.WithBackgroundBrightness(
+            PaletteContrast.ApplyReadableContrastText(LionFireThemes.GetTheme(_theme)), _brightness);
 
     public Task InitializeAsync() => _initTask ??= LoadAsync();
 
