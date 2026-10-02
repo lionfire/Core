@@ -13,6 +13,50 @@ public partial class TerminalView
 
     [Parameter]
     public string? Style { get; set; }
+
+    /// <summary>
+    /// Controls the display order without changing the order in which the log view model stores
+    /// entries. The default keeps the newest entries at the top.
+    /// </summary>
+    [Parameter]
+    public bool MostRecentFirst { get; set; } = true;
+
+    private IQueryable<LogEntry> OrderedLines
+        => LogEntryOrdering.Order(ViewModel.Lines.Items, MostRecentFirst, ViewModel.Reverse).AsQueryable();
+}
+
+public static class LogEntryOrdering
+{
+    public static IEnumerable<LogEntry> Order(
+        IEnumerable<LogEntry> entries,
+        bool mostRecentFirst,
+        bool newestIndexComesFirst = false)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+
+        if (mostRecentFirst)
+        {
+            var ordered = entries.OrderByDescending(x => x.Timestamp);
+            return newestIndexComesFirst
+                ? ordered.ThenBy(x => x.Index)
+                : ordered.ThenByDescending(x => x.Index);
+        }
+
+        var oldestFirst = entries.OrderBy(x => x.Timestamp);
+        return newestIndexComesFirst
+            ? oldestFirst.ThenByDescending(x => x.Index)
+            : oldestFirst.ThenBy(x => x.Index);
+    }
+
+    public static LogEntry? MostRecent(
+        IEnumerable<LogEntry> entries,
+        bool newestIndexComesFirst = false)
+        => Order(entries, mostRecentFirst: true, newestIndexComesFirst)
+            .Select(x => (LogEntry?)x)
+            .FirstOrDefault();
+
+    public static bool ShouldFollowBottom(bool mostRecentFirst, bool isAtBottom)
+        => !mostRecentFirst && isAtBottom;
 }
 
 public readonly struct LogEntry
@@ -70,9 +114,11 @@ public class LogVM : ILogger
             debounce = value;
             if (value != TimeSpan.Zero)
             {
+                // Batch, never drop: Throttle kept only the last line of each burst, so most of a busy log vanished.
                 debounceSubscription = debouncedChanges
-                    .Throttle(value)
-                    .Subscribe(x => _Append(x.Item1, x.Item2, x.Item3));
+                    .Buffer(value)
+                    .Where(batch => batch.Count > 0)
+                    .Subscribe(_AppendBatch);
             }
         }
     }
@@ -102,18 +148,36 @@ public class LogVM : ILogger
         }
     }
     Subject<(string, LogLevel, string)> debouncedChanges = new();
+    private void _AppendBatch(IList<(string Line, LogLevel Level, string Category)> batch)
+    {
+        sourceCache.Edit(u =>
+        {
+            foreach (var (line, level, category) in batch)
+            {
+                u.AddOrUpdate(new LogEntry(DateTimeOffset.UtcNow, level, line, Reverse ? index-- : index++, category));
+            }
+            TrimOldest(u);
+        });
+    }
+
     private void _Append(string line, LogLevel logLevel = LogLevel.Information, string category = "")
     {
         sourceCache.Edit(u =>
         {
             u.AddOrUpdate(new LogEntry(DateTimeOffset.UtcNow, logLevel, line, Reverse ? index-- : index++, category));
-            var items = sourceCache.Items;
-
-            while (sourceCache.Count > MaxBufferSize)
-            {
-                u.Remove((Reverse ? items.Last() : items.First()).Index);
-            }
+            TrimOldest(u);
         });
+    }
+
+    /// <summary>Drops the oldest entries beyond <see cref="MaxBufferSize"/>. Index runs down when <see cref="Reverse"/>,
+    /// so the oldest entry has the highest index there and the lowest otherwise.</summary>
+    private void TrimOldest(ISourceUpdater<LogEntry, int> u)
+    {
+        var excess = u.Count - MaxBufferSize;
+        if (excess <= 0) return;
+        var oldest = (Reverse ? u.Items.OrderByDescending(x => x.Index) : u.Items.OrderBy(x => x.Index))
+            .Take(excess).Select(x => x.Index).ToList();
+        u.RemoveKeys(oldest);
     }
 
     public void Clear()

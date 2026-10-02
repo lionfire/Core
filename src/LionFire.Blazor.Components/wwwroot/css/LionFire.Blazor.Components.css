@@ -615,6 +615,22 @@ body.dark .mud-input-label-outlined {
     font-weight: 700;
 }
 
+/* Log severity, shared by TerminalView rows and one-line log tickers. Class suffix = LogLevel name. */
+.lf-log-level {
+    font-family: 'Consolas', 'Courier New', monospace, serif;
+    font-weight: 700;
+    font-size: 0.85em;
+    padding: 0 3px;
+    border-radius: 2px;
+}
+.lf-log-level--Trace, .lf-log-level--Debug { opacity: 0.55; }
+.lf-log-level--Information { color: var(--mud-palette-info); }
+.lf-log-level--Warning { color: var(--mud-palette-warning); background: color-mix(in srgb, var(--mud-palette-warning) 14%, transparent); }
+.lf-log-level--Error, .lf-log-level--Critical { color: var(--mud-palette-error); background: color-mix(in srgb, var(--mud-palette-error) 16%, transparent); }
+.lf-log-msg--Trace, .lf-log-msg--Debug { opacity: 0.6; }
+.lf-log-msg--Warning { color: var(--mud-palette-warning); }
+.lf-log-msg--Error, .lf-log-msg--Critical { color: var(--mud-palette-error); }
+
 /* LionFire Fields*/
 .lf-field {
     padding: 0 1px;

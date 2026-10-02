@@ -3,17 +3,16 @@
 @using Microsoft.AspNetCore.Components.QuickGrid
 @* @using MudBlazor.Components *@
 
-@* TODO: Probably use MudDataGrid or something else.  Try to get per-row classes, to style Info differently from Debug, etc. *@
+@* Severity colours (lf-log-level--*, lf-log-msg--*) live in LionFire.Blazor.Components.css, shared with log tickers. *@
 
 <button @onclick=ViewModel.Clear>Clear</button>
 
 <div class="Lines" style="@Style">
-    <QuickGrid TGridItem="LogEntry" Items="@ViewModel.Lines.Items.AsQueryable()" Virtualize="true" Class="LogView">
+    <QuickGrid TGridItem="LogEntry" Items="@OrderedLines" Virtualize="true" Class="LogView">
         <PropertyColumn Property="@(c => c.LocalTimestamp)" Title="Time" Format="HH:mm:ss.fff" Class="timestamp" />
-        <PropertyColumn Property="@(c => c.LevelAbbreviation)" Title="" Class="level" />
+        <TemplateColumn TGridItem="LogEntry" Title="" Class="level"><span class="lf-log-level lf-log-level--@context.Level">@context.LevelAbbreviation</span></TemplateColumn>
         <PropertyColumn Property="@(c => c.ShortCategory)" Title="Category" Class="Category" />
-        <PropertyColumn Property="@(c => c.Text)" Title="Message" Class="message" />
+        <TemplateColumn TGridItem="LogEntry" Title="Message" Class="message"><span class="lf-log-msg--@context.Level">@context.Text</span></TemplateColumn>
     </QuickGrid>
 </div>
-
 
