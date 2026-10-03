@@ -2,6 +2,7 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <NoWarn>$(NoWarn);NU1507</NoWarn>
   </PropertyGroup>
   <ItemGroup>
@@ -82,7 +83,7 @@
     <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.1" />
     <PackageVersion Include="Microsoft.Build" Version="17.13.9" />
     <PackageVersion Include="Microsoft.CodeAnalysis" Version="5.0.0" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.13.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="4.13.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Common" Version="5.0.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.Common" Version="5.0.0" />
@@ -110,7 +111,7 @@
     <PackageVersion Include="Microsoft.Extensions.Http.Polly" Version="9.0.3" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Configuration" Version="9.0.3" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Configuration" Version="10.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="10.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.1" />
@@ -121,8 +122,8 @@
     <PackageVersion Include="Microsoft.FluentUI.AspNetCore.Components.Emoji" Version="4.13.2" />
     <PackageVersion Include="Microsoft.FluentUI.AspNetCore.Components.Icons" Version="4.13.2" />
     <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.15.0" />
-    <PackageVersion Include="Microsoft.IdentityModel.Protocols" Version="8.6.1" />
-    <PackageVersion Include="Microsoft.IdentityModel.Tokens" Version="8.6.1" />
+    <PackageVersion Include="Microsoft.IdentityModel.Protocols" Version="8.15.0" />
+    <PackageVersion Include="Microsoft.IdentityModel.Tokens" Version="8.15.0" />
     <PackageVersion Include="Microsoft.NETCore.Platforms" Version="7.0.4" />
     <PackageVersion Include="Microsoft.NET.Sdk.Functions" Version="4.6.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
@@ -176,24 +177,24 @@
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="6.1.1" />
     <PackageVersion Include="OpenIddict.Quartz" Version="6.1.1" />
     <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="6.1.1" />
-    <PackageVersion Include="OpenTelemetry" Version="1.14.0" />
-    <PackageVersion Include="OpenTelemetry.Api" Version="1.14.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.Console" Version="1.14.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.InMemory" Version="1.11.2" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.14.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.10.0-beta.1" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.14.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.14.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.GrpcNetClient" Version="1.6.0-beta.3" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.14.0" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Process" Version="0.5.0-beta.3" />
-    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.14.0" />
+    <PackageVersion Include="OpenTelemetry" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Api" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.Console" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.InMemory" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.18.0-beta.1" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.GrpcNetClient" Version="1.18.0-beta.1" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.18.0" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Process" Version="1.18.0-rc.1" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.18.0" />
     <PackageVersion Include="OrchardCore.Application.Cms.Targets" Version="2.1.7" />
     <PackageVersion Include="OrleansDashboard" Version="8.2.0" />
     <PackageVersion Include="Overby.Extensions.Attachments" Version="1.2.0" />
     <PackageVersion Include="PasswordGenerator" Version="2.1.0" />
     <PackageVersion Include="PixelLab.Core" Version="6.0.2" />
-    <PackageVersion Include="Polly" Version="8.5.2" />
+    <PackageVersion Include="Polly" Version="8.6.5" />
     <PackageVersion Include="Polly.Contrib.WaitAndRetry" Version="1.1.1" />
     <PackageVersion Include="PrivateProxy" Version="1.0.2" />
     <PackageVersion Include="prometheus-net" Version="8.2.1" />
@@ -206,7 +207,7 @@
     <PackageVersion Include="RestSharp.NetCore" Version="105.2.3" />
     <PackageVersion Include="RethinkDb.Driver" Version="2.3.150" />
     <PackageVersion Include="Semver" Version="3.0.0" />
-    <PackageVersion Include="Serilog" Version="4.2.0" />
+    <PackageVersion Include="Serilog" Version="4.3.0" />
     <PackageVersion Include="Serilog.AspNetCore" Version="9.0.0" />
     <PackageVersion Include="Serilog.Expressions" Version="5.0.0" />
     <PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
@@ -225,8 +226,10 @@
     <PackageVersion Include="Serilog.Sinks.TestCorrelator" Version="4.0.0" />
     <PackageVersion Include="SerilogTraceListener" Version="3.2.0" />
     <PackageVersion Include="SharpZipLib" Version="1.4.2" />
-    <PackageVersion Include="Spectre.Console" Version="0.49.1" />
-    <PackageVersion Include="Spectre.Console.Cli" Version="0.49.1" />
+    <!-- 0.53.0+ is required by JasperFx 1.12.0 (LionFire.Oakton); pinned to 0.55.0 to match
+         Trading/Directory.Packages.props so a graph spanning both repos resolves one version. -->
+    <PackageVersion Include="Spectre.Console" Version="0.55.0" />
+    <PackageVersion Include="Spectre.Console.Cli" Version="0.55.0" />
     <PackageVersion Include="Splat.Microsoft.Extensions.DependencyInjection" Version="15.3.1" />
     <PackageVersion Include="Splat.Microsoft.Extensions.Logging" Version="15.3.1" />
     <PackageVersion Include="StackExchange.Redis" Version="2.8.31" />
@@ -302,5 +305,30 @@
   <ItemGroup Condition="$(TargetFramework.Contains('-windows'))">
     <PackageVersion Include="Microsoft.Graphics.Win2D" Version="1.3.2" />
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="1.6.250228001" />
+  </ItemGroup>
+  <!-- Security pins (NuGet audit). These packages arrive transitively; CentralPackageTransitivePinningEnabled
+       above is what lets these central versions bind. Reviewed 2026-09-03. -->
+  <ItemGroup>
+    <!-- GHSA-2m69-gcr7-jv3q: the 2.x native binary bundles SQLite < 3.50.2. The 2.x line has no patched
+         release, so override the native lib with the 3.x package (same ID, no extra dependencies). -->
+    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
+    <!-- GHSA-rxg9-xrhp-64gj (critical RCE, fixed in 4.7.2): 4.7.0 arrives via QuantConnect. -->
+    <PackageVersion Include="System.Drawing.Common" Version="10.0.11" />
+    <!-- GHSA-w7r3-mgwf-4mqq (accepts certs from any CA, fixed in 17.0.14): 15.0.1 arrives via
+         AspNetCore.HealthChecks.UI. -->
+    <PackageVersion Include="KubernetesClient" Version="17.0.14" />
+    <!-- Unify NodaTime: Marten 9 / Internal-repo assemblies bind 3.3.x, Npgsql.NodaTime + QuantConnect
+         drag in 3.0-3.2. Without one central version the published app ships 3.2.0 and fails at startup
+         with FileNotFoundException for NodaTime 3.3.0.0. -->
+    <PackageVersion Include="NodaTime" Version="3.3.3" />
+    <!-- GHSA-2xhq-3395-4mm9 (XML signature verification bypass): 9.0.0 arrives via KubernetesClient. -->
+    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- GHSA-xhg6-9j5j-w4vf (DotNetZip directory traversal) has NO patched version - the package is
+         abandoned, and it reaches us only transitively through QuantConnect.Compression, which we do not
+         use to extract untrusted archives. Revisit if QuantConnect moves to ProDotNetZip >= 1.19.0. -->
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-xhg6-9j5j-w4vf" />
   </ItemGroup>
 </Project>
