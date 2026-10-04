@@ -141,3 +141,309 @@ html[data-style="soft"] .mud-typography-h6 { letter-spacing: 0.005em; }
     user-select: none;
     -webkit-tap-highlight-color: transparent;
 }
+
+
+/* ===========================================================================
+   Legibility layer — tonal chips, alerts, toasts, buttons and tables.
+
+   MudBlazor paints its "Filled" semantic surfaces as a solid bright palette
+   colour with WHITE contrast text. That assumption holds for a saturated
+   Material accent; it does NOT hold for the palettes in this catalog, whose
+   accents are deliberately light so they read on a dark background. White on
+   #FFA726 amber is ≈1.9:1 — a status chip nobody can read.
+
+   Everything below re-tones those surfaces into calm pills: a faint wash of the
+   semantic colour, the colour itself as the label (nudged toward the theme's
+   text-primary so it stays legible either way), and a hairline border. Because
+   every value is derived from --mud-palette-* plus text-primary — and
+   text-primary is light in dark themes, dark in light themes — the whole layer
+   auto-adapts across every palette with zero per-theme work.
+
+   Specificity, not !important, wherever MudBlazor's own rule can be outranked;
+   the exceptions are called out individually.
+   =========================================================================== */
+
+/* ---------------------------------------------------------------------------
+   Status chips — Filled and Text variants, every semantic colour.
+   Outlined chips are deliberately untouched: they are already the quiet variant.
+   The consuming selector carries three compound classes ([class*=…] counts as a
+   class) so it outranks MudBlazor's two-class rule, while still yielding to a
+   chip that sets its own background/color inline (identity chips, P&L tints).
+   --------------------------------------------------------------------------- */
+.mud-chip.mud-chip-filled.mud-chip-color-primary,   .mud-chip.mud-chip-text.mud-chip-color-primary   { --lf-chip-c: var(--mud-palette-primary); }
+.mud-chip.mud-chip-filled.mud-chip-color-secondary, .mud-chip.mud-chip-text.mud-chip-color-secondary { --lf-chip-c: var(--mud-palette-secondary); }
+.mud-chip.mud-chip-filled.mud-chip-color-tertiary,  .mud-chip.mud-chip-text.mud-chip-color-tertiary  { --lf-chip-c: var(--mud-palette-tertiary); }
+.mud-chip.mud-chip-filled.mud-chip-color-info,      .mud-chip.mud-chip-text.mud-chip-color-info      { --lf-chip-c: var(--mud-palette-info); }
+.mud-chip.mud-chip-filled.mud-chip-color-success,   .mud-chip.mud-chip-text.mud-chip-color-success   { --lf-chip-c: var(--mud-palette-success); }
+.mud-chip.mud-chip-filled.mud-chip-color-warning,   .mud-chip.mud-chip-text.mud-chip-color-warning   { --lf-chip-c: var(--mud-palette-warning); }
+.mud-chip.mud-chip-filled.mud-chip-color-error,     .mud-chip.mud-chip-text.mud-chip-color-error     { --lf-chip-c: var(--mud-palette-error); }
+.mud-chip.mud-chip-filled.mud-chip-color-default,   .mud-chip.mud-chip-text.mud-chip-color-default,
+.mud-chip.mud-chip-filled.mud-chip-color-dark,      .mud-chip.mud-chip-text.mud-chip-color-dark      { --lf-chip-c: var(--mud-palette-text-secondary); }
+
+.mud-chip.mud-chip-filled[class*="mud-chip-color-"],
+.mud-chip.mud-chip-text[class*="mud-chip-color-"] {
+    background-color: color-mix(in srgb, var(--lf-chip-c) 16%, transparent);
+    color: color-mix(in srgb, var(--lf-chip-c) 74%, var(--mud-palette-text-primary));
+    border: 1px solid color-mix(in srgb, var(--lf-chip-c) 28%, transparent);
+}
+
+/* MudBlazor's clickable states — `.mud-chip-filled.mud-chip-color-x.mud-clickable
+   :hover:not(.mud-disabled)` — are five classes deep and would otherwise restore the
+   solid bright fill the moment the pointer lands. Matching that weight and relying on
+   source order (this file is linked after MudBlazor.min.css) keeps the tonal look
+   through hover, focus and press. */
+.mud-chip.mud-chip-filled[class*="mud-chip-color-"]:hover:not(.mud-disabled),
+.mud-chip.mud-chip-text[class*="mud-chip-color-"]:hover:not(.mud-disabled),
+.mud-chip.mud-chip-filled[class*="mud-chip-color-"]:focus-visible:not(.mud-disabled),
+.mud-chip.mud-chip-text[class*="mud-chip-color-"]:focus-visible:not(.mud-disabled),
+.mud-chip.mud-chip-filled[class*="mud-chip-color-"]:active:not(.mud-disabled),
+.mud-chip.mud-chip-text[class*="mud-chip-color-"]:active:not(.mud-disabled) {
+    background-color: color-mix(in srgb, var(--lf-chip-c) 26%, transparent);
+    border-color: color-mix(in srgb, var(--lf-chip-c) 42%, transparent);
+}
+
+/* The leading icon and the delete/close glyph track the label. */
+.mud-chip.mud-chip-filled[class*="mud-chip-color-"] .mud-chip-icon,
+.mud-chip.mud-chip-text[class*="mud-chip-color-"] .mud-chip-icon,
+.mud-chip.mud-chip-filled[class*="mud-chip-color-"] .mud-chip-close-button,
+.mud-chip.mud-chip-text[class*="mud-chip-color-"] .mud-chip-close-button { color: inherit; }
+
+/* Selected chips in a MudChipSet need to stay distinguishable now that the
+   unselected state is itself tinted — deepen the wash and firm up the border.
+   Scoped to Filled/Text: MudBlazor styles `.mud-chip-outlined…-selected` itself,
+   and Outlined is the variant this layer deliberately leaves alone. */
+.mud-chip.mud-chip-filled.mud-chip-selected[class*="mud-chip-color-"],
+.mud-chip.mud-chip-text.mud-chip-selected[class*="mud-chip-color-"] {
+    background-color: color-mix(in srgb, var(--lf-chip-c) 30%, transparent);
+    border-color: color-mix(in srgb, var(--lf-chip-c) 58%, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+   Compact chip variant — opt-in via Class="lf-chip-xs" on any MudChip.
+   Smaller than MudBlazor's built-in Size.Small, for count badges and dense
+   caption rows where a chip must not dominate the line.
+   --------------------------------------------------------------------------- */
+.mud-chip.lf-chip-xs {
+    height: 1rem;
+    min-height: 1rem;
+    min-width: 1rem;
+    font-size: 0.625rem;
+    line-height: 1;
+    padding: 0 0.35rem;
+    margin: 0;
+    font-weight: 600;
+}
+
+.mud-chip.lf-chip-xs .mud-chip-content {
+    padding: 0;
+    height: 1rem;
+    line-height: 1rem;
+    gap: 0.2rem;
+}
+
+.mud-chip.lf-chip-xs .mud-chip-icon {
+    font-size: 0.75rem;
+    margin: 0;
+}
+
+/* ---------------------------------------------------------------------------
+   Alerts — the same retone, but OPAQUE. An alert sits on a card or a page, and
+   a transparent wash would let the surface beneath bleed through and shift the
+   tint. Severity also reads by shape: a 4px accent bar on the leading edge and
+   a full-strength severity icon, so it survives a greyscale/colour-blind read.
+   Scoped to .mud-alert so the snackbar rules below stay in charge of toasts.
+   --------------------------------------------------------------------------- */
+.mud-alert.mud-alert-filled-primary   { --lf-alert-c: var(--mud-palette-primary); }
+.mud-alert.mud-alert-filled-secondary { --lf-alert-c: var(--mud-palette-secondary); }
+.mud-alert.mud-alert-filled-tertiary  { --lf-alert-c: var(--mud-palette-tertiary); }
+.mud-alert.mud-alert-filled-info    { --lf-alert-c: var(--mud-palette-info); }
+.mud-alert.mud-alert-filled-success { --lf-alert-c: var(--mud-palette-success); }
+.mud-alert.mud-alert-filled-warning { --lf-alert-c: var(--mud-palette-warning); }
+.mud-alert.mud-alert-filled-error   { --lf-alert-c: var(--mud-palette-error); }
+.mud-alert.mud-alert-filled-normal,
+.mud-alert.mud-alert-filled-dark    { --lf-alert-c: var(--mud-palette-text-secondary); }
+
+.mud-alert[class*="mud-alert-filled-"] {
+    background-color: color-mix(in srgb, var(--lf-alert-c) 18%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--lf-alert-c) 24%, var(--mud-palette-text-primary));
+    border: 1px solid color-mix(in srgb, var(--lf-alert-c) 35%, transparent);
+    border-left: 4px solid var(--lf-alert-c);
+    box-shadow: none;
+}
+
+.mud-alert[class*="mud-alert-filled-"] .mud-alert-icon { color: var(--lf-alert-c); opacity: 1; }
+
+/* ---------------------------------------------------------------------------
+   Toasts. SnackbarVariant defaults to Filled, and MudBlazor reuses the alert
+   colour classes to paint them — same illegible white-on-bright. Same opaque
+   retone; a toast floats over arbitrary page content so it must not be
+   translucent. Pairing .mud-snackbar with MudBlazor's single-class colour rule
+   is enough to win the cascade.
+   --------------------------------------------------------------------------- */
+.mud-snackbar.mud-alert-filled-info    { --lf-snack-c: var(--mud-palette-info); }
+.mud-snackbar.mud-alert-filled-success { --lf-snack-c: var(--mud-palette-success); }
+.mud-snackbar.mud-alert-filled-warning { --lf-snack-c: var(--mud-palette-warning); }
+.mud-snackbar.mud-alert-filled-error   { --lf-snack-c: var(--mud-palette-error); }
+.mud-snackbar.mud-alert-filled-normal,
+.mud-snackbar.mud-alert-filled-dark    { --lf-snack-c: var(--mud-palette-text-secondary); }
+
+.mud-snackbar[class*="mud-alert-filled-"] {
+    background-color: color-mix(in srgb, var(--lf-snack-c) 20%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--lf-snack-c) 24%, var(--mud-palette-text-primary));
+    border: 1px solid color-mix(in srgb, var(--lf-snack-c) 35%, transparent);
+    border-left: 4px solid var(--lf-snack-c);
+}
+
+.mud-snackbar[class*="mud-alert-filled-"] .mud-snackbar-icon { color: var(--lf-snack-c); opacity: 1; }
+
+/* ---------------------------------------------------------------------------
+   Buttons, split by intent.
+
+   (1) Loose ACTION buttons (Save, Run, CTAs) keep the solid accent fill — they
+       are supposed to be prominent — but swap the white label for a dark
+       accent-derived one and drop the dated drop-shadow. Icon buttons are
+       excluded: they have no label to rescue and their fill is the affordance.
+   (2) TOGGLE / SEGMENTED buttons (MudToggleGroup, MudButtonGroup, and anything
+       opting in with .lf-toggle) become tonal pills like the chips, so colour
+       blooms only on the *selected* filter. !important because a selected
+       toggle must always outrank (1).
+   --------------------------------------------------------------------------- */
+.mud-button-filled-primary   { --lf-btn-c: var(--mud-palette-primary); }
+.mud-button-filled-secondary { --lf-btn-c: var(--mud-palette-secondary); }
+.mud-button-filled-tertiary  { --lf-btn-c: var(--mud-palette-tertiary); }
+.mud-button-filled-info      { --lf-btn-c: var(--mud-palette-info); }
+.mud-button-filled-success   { --lf-btn-c: var(--mud-palette-success); }
+.mud-button-filled-warning   { --lf-btn-c: var(--mud-palette-warning); }
+.mud-button-filled-error     { --lf-btn-c: var(--mud-palette-error); }
+
+.mud-button.mud-button-filled[class*="mud-button-filled-"]:not(.mud-icon-button) {
+    color: color-mix(in srgb, var(--lf-btn-c) 20%, #0a0e12);
+    box-shadow: none;
+}
+
+.mud-toggle-group .mud-button-filled,
+.mud-button-group .mud-button-filled,
+.lf-toggle.mud-button-filled {
+    background-color: color-mix(in srgb, var(--lf-btn-c) 20%, transparent) !important;
+    color: color-mix(in srgb, var(--lf-btn-c) 82%, var(--mud-palette-text-primary)) !important;
+    box-shadow: none !important;
+}
+
+.mud-toggle-group .mud-button-filled-default,
+.mud-button-group .mud-button-filled-default,
+.lf-toggle.mud-button-filled-default { --lf-btn-c: var(--mud-palette-text-secondary); }
+
+.mud-toggle-group .mud-button-filled:hover,
+.mud-button-group .mud-button-filled:hover,
+.lf-toggle.mud-button-filled:hover {
+    background-color: color-mix(in srgb, var(--lf-btn-c) 28%, transparent) !important;
+}
+
+/* Segmented labels read better in their natural case than MudBlazor's ALL-CAPS.
+   Loose action buttons keep the uppercase. */
+.mud-toggle-group .mud-button,
+.mud-button-group .mud-button,
+.lf-toggle { text-transform: none; }
+
+/* Neutral outlined buttons. MudBlazor ships no `.mud-button-outlined-default`
+   border rule, so a Color.Default outlined button falls back to the base
+   `rgba(text-primary-rgb, border-opacity)` — a harsh fully-opaque edge under a
+   palette with border-opacity 1. Re-key it to the theme's subtle line token so
+   neutral buttons recede and the coloured accents stay crisp; the token is
+   theme-aware, so this self-corrects in light mode. */
+.mud-button-outlined.mud-button-outlined-default:not(:disabled) {
+    border-color: var(--mud-palette-lines-default) !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Softer table striping and hover.
+
+   MudSimpleTable's stock dark stripe is a 20% white wash — a harsh highlight
+   band on a dashboard. Drop both to a whisper keyed off text-primary so they
+   invert correctly between light and dark.
+
+   !important is load-bearing here: MudTable and MudSimpleTable carry different
+   built-in striped rules, both more specific than a bare `.mud-table` selector,
+   and MudBlazor's own hover (~4%) is FAINTER than our 5% stripe — so without
+   it, hovering a striped odd row would make it lose tint and read as darker.
+   Only Striped="true" tables carry .mud-table-striped, so nothing else moves.
+   --------------------------------------------------------------------------- */
+.mud-table.mud-table-striped tbody tr:nth-of-type(odd),
+.mud-simple-table.mud-table-striped .mud-table-container table tbody tr:nth-of-type(odd) {
+    background-color: color-mix(in srgb, var(--mud-palette-text-primary) 5%, transparent) !important;
+}
+
+.mud-table.mud-table-hover tbody tr:hover,
+.mud-simple-table.mud-table-hover .mud-table-container table tbody tr:hover {
+    background-color: color-mix(in srgb, var(--mud-palette-text-primary) 9%, transparent) !important;
+}
+
+
+/* ---------------------------------------------------------------------------
+   Appearance panel (<ThemeSettings />) — theme and style pickers.
+
+   A responsive grid rather than a single column: with a catalog this size a
+   one-per-row list pushes the brightness slider below the fold.
+   --------------------------------------------------------------------------- */
+
+.lf-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+    max-width: 1000px;
+}
+
+.lf-theme-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+    border-radius: var(--mud-default-borderradius);
+    border: 2px solid transparent;
+    background-color: var(--mud-palette-background-gray);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.lf-theme-card:hover { border-color: color-mix(in srgb, var(--mud-palette-primary) 55%, transparent); }
+
+.lf-theme-card:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.lf-theme-card-selected {
+    border-color: var(--mud-palette-primary);
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
+}
+
+/* The name takes the slack so the check mark pins to the right edge. */
+.lf-theme-card-name,
+.lf-theme-card-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.lf-theme-card-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Swatches read as a single spectrum strip; larger here than in the app-bar menu. */
+.lf-theme-card .lf-theme-swatch {
+    width: 14px;
+    height: 22px;
+}
+
+.lf-style-sample-lg {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1;
+    border-radius: 6px;
+    background-color: var(--mud-palette-surface);
+    border: 1px solid var(--mud-palette-divider);
+    color: var(--mud-palette-text-primary);
+}

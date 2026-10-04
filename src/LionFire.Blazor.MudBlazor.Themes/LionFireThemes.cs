@@ -4,7 +4,17 @@ using MudBlazor.Utilities;
 namespace LionFire.Blazor.MudBlazor_.Theming;
 
 /// <summary>
-/// The LionFire named-palette catalog: one light theme and eleven dark variants.
+/// One entry in the palette catalog: the display name shown in a picker, whether the
+/// palette is a dark variant, and a factory for the <see cref="MudTheme"/> itself.
+///
+/// The factory is deliberately not a cached instance: <c>WithBackgroundBrightness</c>
+/// rebuilds palettes, and callers have historically been free to mutate what they get
+/// back, so every request hands out a fresh theme.
+/// </summary>
+public sealed record ThemeInfo(string Name, bool IsDark, Func<MudTheme> Factory);
+
+/// <summary>
+/// The LionFire named-palette catalog: a light family and a dark family.
 ///
 /// A palette is selected by name (see <see cref="AvailableThemes"/>). The colour
 /// palette is independent of the "style" axis (fonts/radius, see <see cref="ThemeStyles"/>)
@@ -15,40 +25,57 @@ public static class LionFireThemes
     public const string DefaultLight = "Light";
     public const string DefaultDark = "Dark";
 
-    public static IReadOnlyList<string> AvailableThemes { get; } = new[]
+    // Picker order: the light family first, then the dark family. `IsDark` is carried
+    // per-entry rather than inferred from the name — a name-prefix rule ("anything not
+    // called Light is dark") silently mis-classifies every light variant added later,
+    // which shows up as white-on-white app-bar text.
+    private static readonly ThemeInfo[] _catalog =
     {
-        "Light",
-        "Dark",
-        "Dark Ocean",
-        "Dark Forest",
-        "Dark Sunset",
-        "Dark Slate",
-        "Dark Crimson",
-        "Dark Violet",
-        "Dark Amber",
-        "Dark Emerald",
-        "Dark Nord",
-        "Dark Dracula",
+        new("Light",           false, () => LightTheme),
+        new("Light Paper",     false, () => LightPaperTheme),
+        new("Light Nord",      false, () => LightNordTheme),
+        new("Light Solarized", false, () => LightSolarizedTheme),
+        new("Light Slate",     false, () => LightSlateTheme),
+
+        new("Dark",            true,  () => DarkTheme),
+        new("Dark Ocean",      true,  () => DarkOceanTheme),
+        new("Dark Forest",     true,  () => DarkForestTheme),
+        new("Dark Sunset",     true,  () => DarkSunsetTheme),
+        new("Dark Slate",      true,  () => DarkSlateTheme),
+        new("Dark Crimson",    true,  () => DarkCrimsonTheme),
+        new("Dark Violet",     true,  () => DarkVioletTheme),
+        new("Dark Amber",      true,  () => DarkAmberTheme),
+        new("Dark Emerald",    true,  () => DarkEmeraldTheme),
+        new("Dark Nord",       true,  () => DarkNordTheme),
+        new("Dark Dracula",    true,  () => DarkDraculaTheme),
+        new("Dark Tokyo",      true,  () => DarkTokyoTheme),
+        new("Dark Gruvbox",    true,  () => DarkGruvboxTheme),
+        new("Dark Rose",       true,  () => DarkRoseTheme),
+        new("Dark Solarized",  true,  () => DarkSolarizedTheme),
+        new("Dark Carbon",     true,  () => DarkCarbonTheme),
     };
 
-    public static MudTheme GetTheme(string themeName) => themeName switch
-    {
-        "Light" => LightTheme,
-        "Dark" => DarkTheme,
-        "Dark Ocean" => DarkOceanTheme,
-        "Dark Forest" => DarkForestTheme,
-        "Dark Sunset" => DarkSunsetTheme,
-        "Dark Slate" => DarkSlateTheme,
-        "Dark Crimson" => DarkCrimsonTheme,
-        "Dark Violet" => DarkVioletTheme,
-        "Dark Amber" => DarkAmberTheme,
-        "Dark Emerald" => DarkEmeraldTheme,
-        "Dark Nord" => DarkNordTheme,
-        "Dark Dracula" => DarkDraculaTheme,
-        _ => DarkTheme,
-    };
+    private static readonly Dictionary<string, ThemeInfo> _byName =
+        _catalog.ToDictionary(t => t.Name, StringComparer.OrdinalIgnoreCase);
 
-    public static bool IsDarkTheme(string themeName) => themeName != "Light";
+    /// <summary>The full catalog in picker order, light family first.</summary>
+    public static IReadOnlyList<ThemeInfo> Catalog => _catalog;
+
+    /// <summary>Every selectable palette name, in picker order.</summary>
+    public static IReadOnlyList<string> AvailableThemes { get; } =
+        _catalog.Select(t => t.Name).ToArray();
+
+    /// <summary>Unknown names fall back to <see cref="DefaultDark"/>.</summary>
+    public static MudTheme GetTheme(string themeName) =>
+        (_byName.TryGetValue(themeName ?? string.Empty, out var info) ? info : _byName[DefaultDark])
+            .Factory();
+
+    /// <summary>
+    /// True when the named palette is a dark variant. An unknown name is treated as dark,
+    /// matching <see cref="GetTheme"/>'s fallback.
+    /// </summary>
+    public static bool IsDarkTheme(string themeName) =>
+        !_byName.TryGetValue(themeName ?? string.Empty, out var info) || info.IsDark;
 
     /// <summary>
     /// Maps an arbitrary input (including the legacy lowercase "light"/"dark" values)
@@ -586,6 +613,322 @@ public static class LionFireThemes
             LinesDefault = "rgba(248, 248, 242, 0.15)",
             LinesInputs = "rgba(248, 248, 242, 0.35)",
             TextDisabled = "rgba(248, 248, 242, 0.4)",
+        }
+    };
+
+    // ── Light family ─────────────────────────────────────────────────────────
+    //
+    // A light palette must set AppbarText/DrawerText explicitly: MudBlazor's stock
+    // PaletteLight assumes a saturated app bar and so defaults those to white, which
+    // disappears against the pale app bars these palettes use.
+
+    /// <summary>Warm paper and ink — low-glare off-white with a teal accent.</summary>
+    public static MudTheme LightPaperTheme => new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#0F766E",
+            Secondary = "#B45309",
+            Tertiary = "#4338CA",
+            AppbarBackground = "#F4EEE4",
+            AppbarText = "#2B2620",
+            Background = "#FAF7F1",
+            BackgroundGray = "#F1EBE1",
+            Surface = "#FFFFFF",
+            DrawerBackground = "#F4EEE4",
+            DrawerText = "rgba(43,38,32, 0.80)",
+            DrawerIcon = "rgba(43,38,32, 0.60)",
+            Success = "#15803D",
+            Warning = "#B45309",
+            Error = "#B91C1C",
+            Info = "#1D4ED8",
+            TextPrimary = "#2B2620",
+            TextSecondary = "rgba(43,38,32, 0.66)",
+            TextDisabled = "rgba(43,38,32, 0.38)",
+            ActionDefault = "rgba(43,38,32, 0.60)",
+            ActionDisabled = "rgba(43,38,32, 0.26)",
+            ActionDisabledBackground = "rgba(43,38,32, 0.12)",
+            Divider = "rgba(43,38,32, 0.12)",
+            DividerLight = "rgba(43,38,32, 0.06)",
+            TableLines = "rgba(43,38,32, 0.12)",
+            LinesDefault = "rgba(43,38,32, 0.12)",
+            LinesInputs = "rgba(43,38,32, 0.30)",
+        }
+    };
+
+    /// <summary>Nord's Snow Storm — cool greys with the frost accents.</summary>
+    public static MudTheme LightNordTheme => new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#5E81AC",
+            Secondary = "#81A1C1",
+            Tertiary = "#8FBCBB",
+            AppbarBackground = "#E5E9F0",
+            AppbarText = "#2E3440",
+            Background = "#ECEFF4",
+            BackgroundGray = "#E5E9F0",
+            Surface = "#FFFFFF",
+            DrawerBackground = "#E5E9F0",
+            DrawerText = "rgba(46,52,64, 0.80)",
+            DrawerIcon = "rgba(46,52,64, 0.60)",
+            Success = "#5A7D3E",
+            Warning = "#A67C1A",
+            Error = "#BF616A",
+            Info = "#5E81AC",
+            TextPrimary = "#2E3440",
+            TextSecondary = "#4C566A",
+            TextDisabled = "rgba(46,52,64, 0.38)",
+            ActionDefault = "#4C566A",
+            ActionDisabled = "rgba(46,52,64, 0.26)",
+            ActionDisabledBackground = "rgba(46,52,64, 0.12)",
+            Divider = "rgba(46,52,64, 0.12)",
+            DividerLight = "rgba(46,52,64, 0.06)",
+            TableLines = "rgba(46,52,64, 0.12)",
+            LinesDefault = "rgba(46,52,64, 0.12)",
+            LinesInputs = "rgba(46,52,64, 0.30)",
+        }
+    };
+
+    /// <summary>Solarized Light — the classic low-contrast base3 background.</summary>
+    public static MudTheme LightSolarizedTheme => new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#268BD2",
+            Secondary = "#2AA198",
+            Tertiary = "#6C71C4",
+            AppbarBackground = "#EEE8D5",
+            AppbarText = "#073642",
+            Background = "#FDF6E3",
+            BackgroundGray = "#EEE8D5",
+            Surface = "#FFFCF2",
+            DrawerBackground = "#EEE8D5",
+            DrawerText = "rgba(7,54,66, 0.80)",
+            DrawerIcon = "rgba(7,54,66, 0.60)",
+            Success = "#6E7F00",
+            Warning = "#B58900",
+            Error = "#DC322F",
+            Info = "#268BD2",
+            TextPrimary = "#073642",
+            TextSecondary = "#586E75",
+            TextDisabled = "rgba(7,54,66, 0.38)",
+            ActionDefault = "#586E75",
+            ActionDisabled = "rgba(7,54,66, 0.26)",
+            ActionDisabledBackground = "rgba(7,54,66, 0.12)",
+            Divider = "rgba(7,54,66, 0.12)",
+            DividerLight = "rgba(7,54,66, 0.06)",
+            TableLines = "rgba(7,54,66, 0.12)",
+            LinesDefault = "rgba(7,54,66, 0.12)",
+            LinesInputs = "rgba(7,54,66, 0.30)",
+        }
+    };
+
+    /// <summary>Cool neutral greys with a crisp blue accent — the daylight counterpart
+    /// to Dark Slate, and the most "dashboard-neutral" of the light palettes.</summary>
+    public static MudTheme LightSlateTheme => new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#2563EB",
+            Secondary = "#0891B2",
+            Tertiary = "#7C3AED",
+            AppbarBackground = "#FFFFFF",
+            AppbarText = "#0F172A",
+            Background = "#F5F7FA",
+            BackgroundGray = "#E9EDF2",
+            Surface = "#FFFFFF",
+            DrawerBackground = "#FFFFFF",
+            DrawerText = "rgba(15,23,42, 0.80)",
+            DrawerIcon = "rgba(15,23,42, 0.60)",
+            Success = "#059669",
+            Warning = "#D97706",
+            Error = "#DC2626",
+            Info = "#0284C7",
+            TextPrimary = "#0F172A",
+            TextSecondary = "#475569",
+            TextDisabled = "rgba(15,23,42, 0.38)",
+            ActionDefault = "#475569",
+            ActionDisabled = "rgba(15,23,42, 0.26)",
+            ActionDisabledBackground = "rgba(15,23,42, 0.12)",
+            Divider = "rgba(15,23,42, 0.10)",
+            DividerLight = "rgba(15,23,42, 0.05)",
+            TableLines = "rgba(15,23,42, 0.10)",
+            LinesDefault = "rgba(15,23,42, 0.10)",
+            LinesInputs = "rgba(15,23,42, 0.28)",
+        }
+    };
+
+    // ── Dark family (additions) ──────────────────────────────────────────────
+
+    /// <summary>Tokyo Night — indigo-black with the familiar blue/violet accents.</summary>
+    public static MudTheme DarkTokyoTheme => new()
+    {
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#7AA2F7",
+            Secondary = "#BB9AF7",
+            Tertiary = "#7DCFFF",
+            AppbarBackground = "#16161E",
+            Background = "#1A1B26",
+            BackgroundGray = "#16161E",
+            Surface = "#24283B",
+            DrawerBackground = "#1A1B26",
+            DrawerText = "rgba(192,202,245, 0.8)",
+            Success = "#9ECE6A",
+            Warning = "#E0AF68",
+            Error = "#F7768E",
+            Info = "#7DCFFF",
+            Black = "#16161E",
+            White = "#C0CAF5",
+            TextPrimary = "#C0CAF5",
+            TextSecondary = "#9AA5CE",
+            ActionDefault = "#9AA5CE",
+            ActionDisabled = "rgba(192,202,245, 0.3)",
+            ActionDisabledBackground = "rgba(192,202,245, 0.12)",
+            Divider = "rgba(192,202,245, 0.15)",
+            DividerLight = "rgba(192,202,245, 0.08)",
+            TableLines = "rgba(192,202,245, 0.15)",
+            LinesDefault = "rgba(192,202,245, 0.15)",
+            LinesInputs = "rgba(192,202,245, 0.35)",
+            TextDisabled = "rgba(192,202,245, 0.4)",
+        }
+    };
+
+    /// <summary>Gruvbox Dark — warm retro browns with the aurora-ish accent set.</summary>
+    public static MudTheme DarkGruvboxTheme => new()
+    {
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#83A598",
+            Secondary = "#D3869B",
+            Tertiary = "#8EC07C",
+            AppbarBackground = "#1D2021",
+            Background = "#282828",
+            BackgroundGray = "#1D2021",
+            Surface = "#32302F",
+            DrawerBackground = "#282828",
+            DrawerText = "rgba(235,219,178, 0.8)",
+            Success = "#B8BB26",
+            Warning = "#FABD2F",
+            Error = "#FB4934",
+            Info = "#83A598",
+            Black = "#1D2021",
+            White = "#FBF1C7",
+            TextPrimary = "#EBDBB2",
+            TextSecondary = "#BDAE93",
+            ActionDefault = "#BDAE93",
+            ActionDisabled = "rgba(235,219,178, 0.3)",
+            ActionDisabledBackground = "rgba(235,219,178, 0.12)",
+            Divider = "rgba(235,219,178, 0.15)",
+            DividerLight = "rgba(235,219,178, 0.08)",
+            TableLines = "rgba(235,219,178, 0.15)",
+            LinesDefault = "rgba(235,219,178, 0.15)",
+            LinesInputs = "rgba(235,219,178, 0.35)",
+            TextDisabled = "rgba(235,219,178, 0.4)",
+        }
+    };
+
+    /// <summary>Rosé Pine — muted plum base with iris, rose and foam accents.</summary>
+    public static MudTheme DarkRoseTheme => new()
+    {
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#C4A7E7",
+            Secondary = "#EBBCBA",
+            Tertiary = "#9CCFD8",
+            AppbarBackground = "#1F1D2E",
+            Background = "#191724",
+            BackgroundGray = "#16141F",
+            Surface = "#26233A",
+            DrawerBackground = "#1F1D2E",
+            DrawerText = "rgba(224,222,244, 0.8)",
+            Success = "#8FC7A8",
+            Warning = "#F6C177",
+            Error = "#EB6F92",
+            Info = "#9CCFD8",
+            Black = "#16141F",
+            White = "#E0DEF4",
+            TextPrimary = "#E0DEF4",
+            TextSecondary = "#908CAA",
+            ActionDefault = "#908CAA",
+            ActionDisabled = "rgba(224,222,244, 0.3)",
+            ActionDisabledBackground = "rgba(224,222,244, 0.12)",
+            Divider = "rgba(224,222,244, 0.15)",
+            DividerLight = "rgba(224,222,244, 0.08)",
+            TableLines = "rgba(224,222,244, 0.15)",
+            LinesDefault = "rgba(224,222,244, 0.15)",
+            LinesInputs = "rgba(224,222,244, 0.35)",
+            TextDisabled = "rgba(224,222,244, 0.4)",
+        }
+    };
+
+    /// <summary>Solarized Dark — the base03 teal-black counterpart to Light Solarized.</summary>
+    public static MudTheme DarkSolarizedTheme => new()
+    {
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#268BD2",
+            Secondary = "#2AA198",
+            Tertiary = "#6C71C4",
+            AppbarBackground = "#00212B",
+            Background = "#002B36",
+            BackgroundGray = "#00212B",
+            Surface = "#073642",
+            DrawerBackground = "#002B36",
+            DrawerText = "rgba(238,232,213, 0.8)",
+            Success = "#859900",
+            Warning = "#B58900",
+            Error = "#DC322F",
+            Info = "#268BD2",
+            Black = "#00212B",
+            White = "#FDF6E3",
+            TextPrimary = "#EEE8D5",
+            TextSecondary = "#93A1A1",
+            ActionDefault = "#93A1A1",
+            ActionDisabled = "rgba(238,232,213, 0.3)",
+            ActionDisabledBackground = "rgba(238,232,213, 0.12)",
+            Divider = "rgba(238,232,213, 0.15)",
+            DividerLight = "rgba(238,232,213, 0.08)",
+            TableLines = "rgba(238,232,213, 0.15)",
+            LinesDefault = "rgba(238,232,213, 0.15)",
+            LinesInputs = "rgba(238,232,213, 0.35)",
+            TextDisabled = "rgba(238,232,213, 0.4)",
+        }
+    };
+
+    /// <summary>Near-black, high contrast — maximum headroom for chart ink, and the
+    /// palette to pick on an OLED panel.</summary>
+    public static MudTheme DarkCarbonTheme => new()
+    {
+        PaletteDark = new PaletteDark
+        {
+            Primary = "#4EA1FF",
+            Secondary = "#FF9F4E",
+            Tertiary = "#B388FF",
+            AppbarBackground = "#000000",
+            Background = "#0B0B0D",
+            BackgroundGray = "#000000",
+            Surface = "#141417",
+            DrawerBackground = "#0B0B0D",
+            DrawerText = "rgba(255,255,255, 0.82)",
+            Success = "#3DD68C",
+            Warning = "#F5B33C",
+            Error = "#FF5C5C",
+            Info = "#4EA1FF",
+            Black = "#000000",
+            White = "rgba(255,255,255, 0.94)",
+            TextPrimary = "rgba(255,255,255, 0.94)",
+            TextSecondary = "rgba(255,255,255, 0.66)",
+            ActionDefault = "rgba(255,255,255, 0.72)",
+            ActionDisabled = "rgba(255,255,255, 0.3)",
+            ActionDisabledBackground = "rgba(255,255,255, 0.12)",
+            Divider = "rgba(255,255,255, 0.14)",
+            DividerLight = "rgba(255,255,255, 0.07)",
+            TableLines = "rgba(255,255,255, 0.14)",
+            LinesDefault = "rgba(255,255,255, 0.14)",
+            LinesInputs = "rgba(255,255,255, 0.35)",
+            TextDisabled = "rgba(255,255,255, 0.4)",
         }
     };
 

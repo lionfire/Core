@@ -1,0 +1,152 @@
+@namespace LionFire.Blazor.MudBlazor_.Theming
+@inject IThemeService ThemeService
+@inject IJSRuntime JS
+@implements IDisposable
+
+@*
+    The full appearance panel — every axis the theme system exposes, laid out for a
+    settings page rather than an app-bar menu. Drop it anywhere:
+
+        <ThemeSettings />
+
+    Every control applies instantly and persists through IThemePreferenceStore; there is
+    deliberately no Save button, because a theme you cannot see until you save is a theme
+    you cannot choose.
+*@
+
+<div class="lf-appearance">
+
+    <MudText Typo="Typo.subtitle1" Class="mb-1">Theme</MudText>
+    <MudText Typo="Typo.caption" Class="mb-3 d-block mud-text-secondary">
+        Click a palette to apply it. The swatches preview its background, surface and accent.
+    </MudText>
+
+    @foreach (var group in new[] { (Label: "Light", Dark: false), (Label: "Dark", Dark: true) })
+    {
+        <MudText Typo="Typo.overline" Class="mud-text-secondary">@group.Label</MudText>
+        <div class="lf-theme-grid mb-3">
+            @foreach (var info in LionFireThemes.Catalog.Where(t => t.IsDark == group.Dark))
+            {
+                var selected = string.Equals(info.Name, ThemeService.Theme, StringComparison.Ordinal);
+                <div class="@($"lf-theme-card{(selected ? " lf-theme-card-selected" : "")}")"
+                     role="button"
+                     tabindex="0"
+                     aria-pressed="@selected.ToString().ToLowerInvariant()"
+                     title="@info.Name"
+                     @onclick="@(() => ThemeService.SetThemeAsync(info.Name))"
+                     @onkeydown="@(e => OnCardKeyAsync(e, () => ThemeService.SetThemeAsync(info.Name)))">
+                    <span class="lf-theme-swatches">
+                        @foreach (var color in LionFireThemes.SwatchColors(info.Name))
+                        {
+                            <span class="lf-theme-swatch" style="@($"background-color:{color};")"></span>
+                        }
+                    </span>
+                    <MudText Typo="Typo.body2" Class="lf-theme-card-name">@info.Name</MudText>
+                    @if (selected)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Primary" Size="Size.Small" />
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    <MudDivider Class="my-4" />
+
+    <MudText Typo="Typo.subtitle1" Class="mb-1">Style</MudText>
+    <MudText Typo="Typo.caption" Class="mb-3 d-block mud-text-secondary">
+        Fonts, corner radius and spacing — independent of the colour theme above, so any
+        style composes with any palette (Dark Ocean + Editorial, say).
+    </MudText>
+
+    <div class="lf-theme-grid">
+        @foreach (var style in ThemeStyles.All)
+        {
+            var selected = string.Equals(style.Id, ThemeService.Style, StringComparison.Ordinal);
+            <div class="@($"lf-theme-card{(selected ? " lf-theme-card-selected" : "")}")"
+                 role="button"
+                 tabindex="0"
+                 aria-pressed="@selected.ToString().ToLowerInvariant()"
+                 @onclick="@(() => SetStyleAsync(style.Id))"
+                 @onkeydown="@(e => OnCardKeyAsync(e, () => SetStyleAsync(style.Id)))">
+                <span class="lf-style-sample-lg" style="@($"font-family:{style.SampleFont};")">Aa</span>
+                <div class="lf-theme-card-body">
+                    <MudText Typo="Typo.body2">@style.Label</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@style.Hint</MudText>
+                </div>
+                @if (selected)
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Primary" Size="Size.Small" />
+                }
+            </div>
+        }
+    </div>
+
+    <MudDivider Class="my-4" />
+
+    <MudText Typo="Typo.subtitle1" Class="mb-1">Background brightness</MudText>
+    <MudText Typo="Typo.caption" Class="mb-3 d-block mud-text-secondary">
+        Lightens or darkens the background surfaces only — app bar, drawer, page and cards.
+        Text and accent colours are untouched, so the palette's contrast is preserved.
+    </MudText>
+
+    <div class="d-flex align-center gap-3" style="max-width: 520px;">
+        <MudSlider T="double"
+                   Value="@ThemeService.BackgroundBrightness"
+                   ValueChanged="@(v => ThemeService.SetBackgroundBrightnessAsync(v))"
+                   Min="@IThemeService.MinBrightness"
+                   Max="@IThemeService.MaxBrightness"
+                   Step="0.01"
+                   Immediate="true"
+                   Color="Color.Primary"
+                   Class="flex-grow-1" />
+        <MudText Typo="Typo.body2" Style="min-width: 52px; text-align: right;">
+            @($"{ThemeService.BackgroundBrightness:+0%;-0%;0%}")
+        </MudText>
+        <MudTooltip Text="Reset to theme default">
+            <MudIconButton Icon="@Icons.Material.Filled.RestartAlt"
+                           Size="Size.Small"
+                           OnClick="@(() => ThemeService.SetBackgroundBrightnessAsync(0))"
+                           Disabled="@(ThemeService.BackgroundBrightness == 0)"
+                           aria-label="Reset background brightness" />
+        </MudTooltip>
+    </div>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ThemeService.InitializeAsync();
+        ThemeService.ThemeChanged += OnThemeChanged;
+    }
+
+    /// <summary>
+    /// The style axis is pure CSS (html[data-style]), so switching it needs a DOM push —
+    /// LionFireThemeProvider does the same on its own render, but pushing here as well
+    /// makes the change land in the same frame as the click.
+    /// </summary>
+    private async Task SetStyleAsync(string id)
+    {
+        await ThemeService.SetStyleAsync(id);
+        try
+        {
+            await JS.InvokeVoidAsync("document.documentElement.setAttribute", "data-style", id);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException)
+        {
+            // No circuit — the provider will apply it on the next render.
+        }
+    }
+
+    /// The cards are divs, not buttons (a button would fight MudText's own styling), so
+    /// they carry role="button" and need Enter/Space handled by hand to stay operable
+    /// from the keyboard.
+    private static async Task OnCardKeyAsync(KeyboardEventArgs e, Func<Task> activate)
+    {
+        if (e.Key is "Enter" or " ") await activate();
+    }
+
+    private void OnThemeChanged(object? sender, string theme) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => ThemeService.ThemeChanged -= OnThemeChanged;
+}

@@ -10,35 +10,42 @@
     Usage (inside MudAppBar):  <ThemeToggle />
 *@
 
+@* MaxHeight caps the popover and lets it scroll: the catalog is long enough that an
+   uncapped menu runs off the bottom of the viewport and puts the brightness slider —
+   the last control — out of reach. *@
 <MudMenu Icon="@(ThemeService.IsDark ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
          Color="Color.Inherit"
          AnchorOrigin="Origin.BottomRight"
          TransformOrigin="Origin.TopRight"
          Dense="true"
+         MaxHeight="560"
          aria-label="Select theme">
     <ChildContent>
-        <div class="px-4 pt-2 pb-1">
-            <MudText Typo="Typo.overline" Class="mud-text-secondary">Theme</MudText>
-        </div>
-
-        @foreach (var name in LionFireThemes.AvailableThemes)
+        @foreach (var group in new[] { (Label: "Light theme", Dark: false), (Label: "Dark theme", Dark: true) })
         {
-            var isCurrent = string.Equals(name, ThemeService.Theme, StringComparison.Ordinal);
-            <MudMenuItem OnClick="@(() => ThemeService.SetThemeAsync(name))">
-                <div class="d-flex align-center" style="min-width: 200px;">
-                    <MudIcon Icon="@Icons.Material.Filled.Check"
-                             Size="Size.Small"
-                             Class="mr-2"
-                             Style="@(isCurrent ? "" : "visibility: hidden;")" />
-                    <span class="lf-theme-swatches mr-2">
-                        @foreach (var color in LionFireThemes.SwatchColors(name))
-                        {
-                            <span class="lf-theme-swatch" style="@($"background-color:{color};")"></span>
-                        }
-                    </span>
-                    <MudText Typo="Typo.body2">@name</MudText>
-                </div>
-            </MudMenuItem>
+            <div class="px-4 pt-2 pb-1">
+                <MudText Typo="Typo.overline" Class="mud-text-secondary">@group.Label</MudText>
+            </div>
+
+            @foreach (var info in LionFireThemes.Catalog.Where(t => t.IsDark == group.Dark))
+            {
+                var isCurrent = string.Equals(info.Name, ThemeService.Theme, StringComparison.Ordinal);
+                <MudMenuItem OnClick="@(() => ThemeService.SetThemeAsync(info.Name))">
+                    <div class="d-flex align-center" style="min-width: 200px;">
+                        <MudIcon Icon="@Icons.Material.Filled.Check"
+                                 Size="Size.Small"
+                                 Class="mr-2"
+                                 Style="@(isCurrent ? "" : "visibility: hidden;")" />
+                        <span class="lf-theme-swatches mr-2">
+                            @foreach (var color in LionFireThemes.SwatchColors(info.Name))
+                            {
+                                <span class="lf-theme-swatch" style="@($"background-color:{color};")"></span>
+                            }
+                        </span>
+                        <MudText Typo="Typo.body2">@info.Name</MudText>
+                    </div>
+                </MudMenuItem>
+            }
         }
 
         <MudDivider Class="my-1" />
