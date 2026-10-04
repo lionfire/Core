@@ -128,7 +128,8 @@ class Program
                     );
                 }
 
-                AnsiConsole.Render(table);
+                // AnsiConsole.Render was removed in Spectre.Console 0.50; Write is the direct replacement.
+                AnsiConsole.Write(table);
             }
         }
         if(streamCount > 1)
