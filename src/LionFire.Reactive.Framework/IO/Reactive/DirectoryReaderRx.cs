@@ -10,6 +10,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reactive.Disposables;
+using System.Reactive.Subjects;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Path = System.IO.Path;
@@ -223,6 +224,7 @@ public abstract class DirectoryReaderRx<TKey, TValue>
         if (key.HasValue)
         {
             keys.AddOrUpdate(key.Value);
+            RaiseFileEvent(key.Value, exists: true);
         }
     }
 
@@ -232,6 +234,7 @@ public abstract class DirectoryReaderRx<TKey, TValue>
         if (key.HasValue)
         {
             keys.RemoveKey(key.Value);
+            RaiseFileEvent(key.Value, exists: false);
         }
     }
 
@@ -243,11 +246,13 @@ public abstract class DirectoryReaderRx<TKey, TValue>
         if (oldKey.HasValue)
         {
             keys.RemoveKey(oldKey.Value);
+            RaiseFileEvent(oldKey.Value, exists: false);
         }
 
         if (newKey.HasValue)
         {
             keys.AddOrUpdate(newKey.Value);
+            RaiseFileEvent(newKey.Value, exists: true);
         }
     }
 
@@ -257,7 +262,29 @@ public abstract class DirectoryReaderRx<TKey, TValue>
         if (key.HasValue)
         {
             keys.AddOrUpdate(key.Value);
+            RaiseFileEvent(key.Value, exists: true);
         }
+    }
+
+    #endregion
+
+    #region File events (per key)
+
+    // The keys watcher above already receives LastWrite events for every entity file in the directory
+    // (it filters on the entity extension and recurses when Dir.Recursive). Value observables listen here
+    // instead of each opening their own FileSystemWatcher: on Linux every FileSystemWatcher costs a whole
+    // inotify instance (fs.inotify.max_user_instances), so a watcher per entity does not scale.
+    private readonly ConcurrentDictionary<TKey, Subject<bool>> fileEvents = new();
+
+    /// <summary>
+    /// Emits true when the file backing <paramref name="key"/> is created or written, false when it is deleted.
+    /// Only fires while the keys watcher is enabled, so subscribers must keep <see cref="Keys"/> connected.
+    /// </summary>
+    protected IObservable<bool> FileEvents(TKey key) => fileEvents.GetOrAdd(key, _ => new Subject<bool>());
+
+    private void RaiseFileEvent(TKey key, bool exists)
+    {
+        if (fileEvents.TryGetValue(key, out var subject)) { subject.OnNext(exists); }
     }
 
     #endregion

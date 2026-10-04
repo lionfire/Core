@@ -55,31 +55,29 @@ where TValue : notnull
 
         return Observable.Create<TValue?>(observer =>
         {
-            var keyedFilePath = GetKeyedFilePath(key);
-            var defaultFilePath = GetDefaultFilePath(key);
-
-            string filePath = schemaFlags.HasFlag(VosFlags.PreferDirectory) ? defaultFilePath : keyedFilePath;
-
-            if (!File.Exists(filePath))
+            // Resolved per event, not once: the file may not exist yet at subscribe time, and may appear at
+            // either the keyed or the default path.
+            string ResolveFilePath()
             {
-                var otherPath = schemaFlags.HasFlag(VosFlags.PreferDirectory) ? keyedFilePath : defaultFilePath;
-                if (File.Exists(otherPath))
+                var keyedFilePath = GetKeyedFilePath(key);
+                var defaultFilePath = GetDefaultFilePath(key);
+
+                string filePath = schemaFlags.HasFlag(VosFlags.PreferDirectory) ? defaultFilePath : keyedFilePath;
+
+                if (!File.Exists(filePath))
                 {
-                    filePath = otherPath;
+                    var otherPath = schemaFlags.HasFlag(VosFlags.PreferDirectory) ? keyedFilePath : defaultFilePath;
+                    if (File.Exists(otherPath))
+                    {
+                        filePath = otherPath;
+                    }
                 }
+                return filePath;
             }
 
-            var watcher = new FileSystemWatcher(Path.GetDirectoryName(filePath) ?? "", Path.GetFileName(filePath) ?? throw new ArgumentNullException("key => " + nameof(filePath)))
+            async Task Reload()
             {
-                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size
-            };
-
-            FileSystemEventHandler onChangedOrCreated = async (s, e) =>
-            {
-                //if (e.ChangeType == WatcherChangeTypes.Changed
-                //|| e.ChangeType == WatcherChangeTypes.Created
-                //)
-                //{
+                var filePath = ResolveFilePath();
                 try
                 {
                     var sw = Stopwatch.StartNew();
@@ -101,22 +99,22 @@ where TValue : notnull
                 {
                     observer.OnError(ex);
                 }
-                //}
-            };
-            FileSystemEventHandler onDeleted = (s, e) =>
-            {
-                observer.OnNext(default);
-            };
+            }
 
-            watcher.Changed += onChangedOrCreated;
-            watcher.Created += onChangedOrCreated;
-            watcher.Deleted += onDeleted;
-            watcher.EnableRaisingEvents = true;
+            // The directory's keys watcher is the source of file events, and it is only enabled while Keys has
+            // subscribers, so hold it open for as long as anyone is listening to this value.
+            var keysSubscription = Keys.Connect().Subscribe();
+
+            var fileEventsSubscription = FileEvents(key).Subscribe(exists =>
+            {
+                if (exists) { _ = Reload(); }
+                else { observer.OnNext(default); }
+            });
 
             // Initial load
             _ = Task.Run(async () =>
             {
-
+                var filePath = ResolveFilePath();
                 if (File.Exists(filePath))
                 {
                     Logger?.LogInformation($"Listening to {filePath}");
@@ -141,13 +139,10 @@ where TValue : notnull
 
             return Disposable.Create(() =>
             {
-                Logger?.LogInformation($"Stopping listening to {filePath}");
+                Logger?.LogInformation($"Stopping listening to {key}");
 
-                watcher.EnableRaisingEvents = false;
-                watcher.Changed -= onChangedOrCreated;
-                watcher.Created -= onChangedOrCreated;
-                watcher.Deleted -= onDeleted;
-                watcher.Dispose();
+                fileEventsSubscription.Dispose();
+                keysSubscription.Dispose();
             });
         });
     }
