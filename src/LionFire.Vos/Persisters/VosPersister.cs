@@ -600,7 +600,12 @@ public class VosPersister : SerializingPersisterBase<VosPersisterOptions>, IPers
     {
         if (CanAggregateType<TValue>()) { return await RetrieveWithAggregation<TValue>(referencable).ConfigureAwait(false); }
 
-        bool returnFirstSuccess = options?.ValidationFlags.HasFlag(RetrieveFlags.FirstSuccess) == true;
+        // When the read mounts at this vob have strictly distinct ReadPriorities (the typical overlay /
+        // package-stack case), the highest-priority mount wins and there is nothing ambiguous about a
+        // lower-priority mount also having a value.  Mounts are enumerated in descending priority order,
+        // so the first success is the winner.
+        bool returnFirstSuccess = options?.ValidationFlags.HasFlag(RetrieveFlags.FirstSuccess) == true
+            || HasStrictlyRankedReadMounts(referencable);
         RetrieveC.IncrementWithContext();
 
         IGetResult<TValue>? singleResult = null;
@@ -632,6 +637,10 @@ public class VosPersister : SerializingPersisterBase<VosPersisterOptions>, IPers
             }
             #endregion
 
+            #region returnFirstSuccess
+            if (returnFirstSuccess && singleResult?.IsSuccess == true) return singleResult;
+            #endregion
+
             #region Ambiguous check
             if (singleResult != null && childResult.IsSuccess == true)
             {
@@ -644,10 +653,6 @@ public class VosPersister : SerializingPersisterBase<VosPersisterOptions>, IPers
             }
             #endregion
 
-            #region returnFirstSuccess
-            if (returnFirstSuccess && singleResult?.IsSuccess == true) return singleResult;
-            #endregion
-
             singleResult = childResult;
         }
 
@@ -657,6 +662,24 @@ public class VosPersister : SerializingPersisterBase<VosPersisterOptions>, IPers
         else throw new UnreachableCodeException($"{nameof(RetrieveBatches)} must return at least one result");
 
         //bool ShouldReturnSingleErrorImmediately(IGetResult<TValue> r) => r.Flags.HasFlag(TransferResultFlags.MountNotAvailable);
+    }
+
+    /// <summary>
+    /// True if every effective read mount for this reference has a distinct ReadPriority, meaning the
+    /// mounts form a strict override stack and the first (highest-priority) hit is authoritative.
+    /// False if two mounts share a priority (or lack one), in which case a hit in both is genuinely ambiguous.
+    /// </summary>
+    private bool HasStrictlyRankedReadMounts(IReferenceable<IVobReference> referencable)
+    {
+        HashSet<int>? seen = null;
+        foreach (var mount in Root[referencable.Reference.Path].GetOrAddNextVobNode<VobMounts>().Value.RankedEffectiveReadMounts)
+        {
+            var priority = mount.Options?.ReadPriority;
+            if (priority == null) return false;
+            seen ??= new HashSet<int>();
+            if (!seen.Add(priority.Value)) return false;
+        }
+        return true;
     }
 
     #endregion

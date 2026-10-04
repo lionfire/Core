@@ -824,11 +824,9 @@ public abstract partial class VirtualFilesystemPersisterBase<TReference, TPersis
                         throw new ArgumentException(nameof(PersistenceOptions.AutoAppendExtensionOnWrite));
                 }
 
-#if MONO
-        fullDiskPath = fullDiskPath.Replace('\\', '/');
-#else
-                effectiveFSPath = effectiveFSPath.Replace('/', '\\'); // REVIEW
-#endif
+                effectiveFSPath = System.IO.Path.DirectorySeparatorChar == '\\'
+                    ? effectiveFSPath.Replace('/', '\\')
+                    : effectiveFSPath.Replace('\\', '/');
 
                 #endregion
 

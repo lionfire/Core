@@ -180,21 +180,37 @@ namespace LionFire.Vos.Mounts
                 }
                 else
                 {
-                    localReadMounts.Add(mount);
+                    InsertByReadPriority(localReadMounts, mount);
                 }
             }
             else
             {
                 var existingMount = localReadMount;
-                localReadMounts = new List<IMount>
-                {
-                    existingMount,
-                    mount
-                };
+                localReadMounts = new List<IMount> { existingMount };
+                InsertByReadPriority(localReadMounts, mount);
                 localReadMount = null;
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Keep sibling read mounts ordered by descending ReadPriority, so that enumeration of
+        /// RankedEffectiveReadMounts visits the highest-priority overlay first.  (Ancestor vs. local
+        /// ranking is handled separately by MountEnumerator.)
+        /// </summary>
+        private static void InsertByReadPriority(List<IMount> mounts, IMount mount)
+        {
+            var priority = mount.Options?.ReadPriority ?? int.MinValue;
+            for (int i = 0; i < mounts.Count; i++)
+            {
+                if (priority > (mounts[i].Options?.ReadPriority ?? int.MinValue))
+                {
+                    mounts.Insert(i, mount);
+                    return;
+                }
+            }
+            mounts.Add(mount);
         }
 
 

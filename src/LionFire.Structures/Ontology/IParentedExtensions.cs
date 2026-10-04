@@ -25,27 +25,43 @@ namespace LionFire
             return topParent;
         }
 
+        /// <summary>
+        /// Follow the parent chain, whichever parent interface each link happens to use:
+        /// the non-generic IParented, the covariant IParented&lt;out T&gt; (which IParentable&lt;T&gt; derives from),
+        /// or the read-only IHasParent.  Returns null if no ancestor is a T.
+        /// </summary>
+        private static object GetParent(object obj)
+            => obj switch
+            {
+                IParented parented => parented.Parent,
+                IParented<object> parentedT => parentedT.Parent,
+                IHasParent hasParent => hasParent.Parent,
+                _ => null,
+            };
+
         public static T ParentOfType<T>(this IParented obj)
             where T : class
         {
-            while (obj != null)
+            object current = obj;
+            while (current != null)
             {
-                if (obj is T result) return result;
-                if (obj is not IParented parented) return null;
-                obj = parented.Parent as IParented;
+                if (current is T result) return result;
+                var parent = GetParent(current);
+                if (ReferenceEquals(parent, current)) return null; // Recursion detected
+                current = parent;
             }
             return null;
         }
 
         public static object ParentOfType(this IParented obj, Type T)
         {
-            while (obj != null)
+            object current = obj;
+            while (current != null)
             {
-                if (T.IsAssignableFrom(obj.GetType())) { return obj; }
-
-                var parented = obj as IParented;
-                if (parented == null) return null;
-                obj = parented.Parent as IParented;
+                if (T.IsAssignableFrom(current.GetType())) { return current; }
+                var parent = GetParent(current);
+                if (ReferenceEquals(parent, current)) return null; // Recursion detected
+                current = parent;
             }
             return null;
         }

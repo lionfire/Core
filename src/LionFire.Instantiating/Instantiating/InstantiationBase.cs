@@ -430,8 +430,10 @@ public abstract class InstantiationBase<TTemplate, TTemplateHandle, TState>
     }
     IEnumerator IEnumerable.GetEnumerator() => this.GetEnumerator();
 
-    bool IHasPid.TryEnsureHasPid() => throw new NotImplementedException();
-    void IHasPid.EnsureHasPid() => throw new NotImplementedException();
+    // The class already implements these; callers going through IHasPid (e.g. IPModule) must get
+    // the same behaviour rather than a NotImplementedException.
+    bool IHasPid.TryEnsureHasPid() => TryEnsureHasPid();
+    void IHasPid.EnsureHasPid() => EnsureHasPid();
 
     #endregion
 
