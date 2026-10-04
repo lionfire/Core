@@ -16,7 +16,7 @@
         {
             @* Sliding selection highlight. Parked over the selected button by JS
                (inlineSelector.js); CSS transitions animate its position & size. *@
-            <div class="inline-selector-indicator" @ref="_indicatorRef" style="@IndicatorStyle"></div>
+            <div class="@IndicatorClass" @ref="_indicatorRef" style="@IndicatorStyle"></div>
         }
         @foreach (var item in DisplayedItems)
         {
@@ -174,6 +174,25 @@
     [Parameter]
     public int? MaxRows { get; set; }
 
+    /// <summary>Outline shape of the sliding selection highlight. Rectangular by default; opt into
+    /// <see cref="InlineSelectorShape.Pill"/> for the fully-rounded look.</summary>
+    [Parameter]
+    public InlineSelectorShape Shape { get; set; } = InlineSelectorShape.Rectangular;
+
+    /// <summary>
+    /// This selector's default value — the option the control sits on when the user has not chosen
+    /// anything ("all", "any", "active", "off"). While it is selected the highlight renders
+    /// <b>outline only, no fill</b>, so a control resting on its default never shouts the way a
+    /// deliberately-narrowed one does. Leave null to fill every selection identically.
+    /// </summary>
+    [Parameter]
+    public TItem? DefaultItem { get; set; }
+
+    /// <summary>True when the current selection is the caller's <see cref="DefaultItem"/>, i.e. the
+    /// highlight must render as an outline with no fill.</summary>
+    private bool IsDefaultSelection =>
+        DefaultItem is not null && EqualityComparer<TItem>.Default.Equals(DefaultItem, SelectedItem);
+
     private bool isHovering;
     private bool dropdownOpen;
 
@@ -193,13 +212,29 @@
     // makes sense), so the indicator is limited to the text-button sizes.
     private bool UseIndicator => Size != InlineSelectorSize.Square;
 
+    // Pill is opt-in; the default square-cornered look lives on the base class.
+    private string IndicatorClass
+        => "inline-selector-indicator"
+           + (Shape == InlineSelectorShape.Pill ? " inline-selector-indicator-pill" : "")
+           + (IsDefaultSelection ? " inline-selector-indicator-default" : "");
+
     private string IndicatorStyle
-        // Default look is the soft translucent pill defined in scoped CSS, so emit
-        // nothing. A caller-supplied SelectedItemColor opts into a solid fill of
-        // that colour (with no outline) instead.
-        => SelectedItemColor.HasValue
-            ? $"background-color: {GetColorValue(SelectedItemColor.Value)}; border-color: transparent;"
-            : string.Empty;
+    {
+        get
+        {
+            // Resting on the default value: outline only. Emit nothing so the -default CSS modifier
+            // owns the look — in particular, a caller's SelectedItemColor must NOT paint a fill here.
+            if (IsDefaultSelection)
+                return string.Empty;
+
+            // Otherwise the default look is the soft translucent highlight defined in scoped CSS, so
+            // emit nothing. A caller-supplied SelectedItemColor opts into a solid fill of that colour
+            // (with no outline) instead.
+            return SelectedItemColor.HasValue
+                ? $"background-color: {GetColorValue(SelectedItemColor.Value)}; border-color: transparent;"
+                : string.Empty;
+        }
+    }
 
     private Variant GetItemVariant(bool isSelected)
     {
@@ -208,7 +243,9 @@
         // and refuse to slide). Before then, keep the classic Filled selection.
         if (UseIndicator && _jsReady)
             return Variant.Text;
-        return isSelected ? Variant.Filled : Variant.Text;
+        // The default item must stay unfilled in the pre-JS fallback too, or it flashes a solid
+        // Filled button until the indicator is placed.
+        return isSelected && !IsDefaultSelection ? Variant.Filled : Variant.Text;
     }
 
     private Color GetItemTextColor(bool isSelected)
@@ -216,8 +253,10 @@
         // With the translucent pill active the selected label shows in primary
         // (reads cleanly on the soft fill in any theme). A solid SelectedItemColor
         // pill instead takes default text for contrast against the opaque fill.
+        // The default item's outline is primary-coloured, so its label matches it rather than taking
+        // the against-a-solid-fill treatment.
         if (UseIndicator && _jsReady && isSelected)
-            return SelectedItemColor.HasValue ? Color.Default : Color.Primary;
+            return SelectedItemColor.HasValue && !IsDefaultSelection ? Color.Default : Color.Primary;
         return isSelected && SelectedItemColor == null ? Color.Primary : Color.Default;
     }
 
@@ -454,7 +493,7 @@
         // Background color for selected items or square mode. When the sliding
         // indicator is live it owns the selected background (it carries
         // SelectedItemColor too — see IndicatorStyle), so skip the per-button fill.
-        if (isSelected && SelectedItemColor != null && !(UseIndicator && _jsReady))
+        if (isSelected && !IsDefaultSelection && SelectedItemColor != null && !(UseIndicator && _jsReady))
         {
             var colorValue = GetColorValue(SelectedItemColor.Value);
             styles.Add($"background-color: {colorValue}");
@@ -487,10 +526,17 @@
             styles.Add("border: none");
         }
 
-        // Square size specifics
+        // Corner radius. Emitted INLINE rather than via scoped CSS on purpose: these are MudButtons
+        // (a child component), so a `.inline-selector-item { }` rule in this component's isolated
+        // stylesheet never reaches them, and MudBlazor's own 4px radius would win. Square size is
+        // the colour-swatch mode and keeps its own softened corner.
         if (Size == InlineSelectorSize.Square)
         {
             styles.Add("border-radius: 4px");
+        }
+        else
+        {
+            styles.Add(Shape == InlineSelectorShape.Pill ? "border-radius: 999px" : "border-radius: 0");
         }
 
         return string.Join("; ", styles);

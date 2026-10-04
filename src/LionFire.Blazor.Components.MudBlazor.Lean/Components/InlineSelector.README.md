@@ -37,6 +37,8 @@ A flexible MudBlazor-based component for displaying selectable items inline with
 | `SelectedItemColor` | `Color?` | null | Custom color for the selected item. If null, uses MudBlazor's Primary color |
 | `ItemMinWidth` | `string?` | null | Minimum width for items in CSS units (e.g., "12px", "0.5rem"). Overrides size defaults |
 | `ItemMinHeight` | `string?` | null | Minimum height for items in CSS units (e.g., "12px", "0.5rem"). Overrides size defaults |
+| `Shape` | `InlineSelectorShape` | `Rectangular` | Corner shape of the items and the sliding highlight: `Rectangular` — square corners (default) — or `Pill` |
+| `DefaultItem` | `TItem?` | null | This selector's default value ("all", "any", "active"). While selected, the highlight renders **outline only, no fill**, so a control resting on its default doesn't read as a deliberately-narrowed one |
 
 ## Usage Examples
 
