@@ -104,11 +104,11 @@ public class StrideRuntimeClient : StrideRuntime<SceneSystem>
         // TODO temporary workaround as the engine doesn't support yet resize
         var graphicsDeviceManagerImpl = (GraphicsDeviceManager)GraphicsDeviceManager;
 
-        Context.RequestedWidth = graphicsDeviceManagerImpl.PreferredBackBufferWidth;
-        Context.RequestedHeight = graphicsDeviceManagerImpl.PreferredBackBufferHeight;
-        Context.RequestedBackBufferFormat = graphicsDeviceManagerImpl.PreferredBackBufferFormat;
-        Context.RequestedDepthStencilFormat = graphicsDeviceManagerImpl.PreferredDepthStencilFormat;
-        Context.RequestedGraphicsProfile = graphicsDeviceManagerImpl.PreferredGraphicsProfile;
+        Context.RequestedWidth() = graphicsDeviceManagerImpl.PreferredBackBufferWidth;
+        Context.RequestedHeight() = graphicsDeviceManagerImpl.PreferredBackBufferHeight;
+        Context.RequestedBackBufferFormat() = graphicsDeviceManagerImpl.PreferredBackBufferFormat;
+        Context.RequestedDepthStencilFormat() = graphicsDeviceManagerImpl.PreferredDepthStencilFormat;
+        Context.RequestedGraphicsProfile() = graphicsDeviceManagerImpl.PreferredGraphicsProfile;
         Context.DeviceCreationFlags = graphicsDeviceManagerImpl.DeviceCreationFlags;
     }
 

@@ -1,4 +1,5 @@
 ﻿using LionFire;
+using LionFire.Stride_;
 using Stride.Core;
 using System.Threading;
 
@@ -61,8 +62,8 @@ public class ServerGamePlatform : ReferenceBase, IGamePlatformEx
         var context = gameContext;
         if (context.IsUserManagingRun)
         {
-            context.RunCallback = RunCallback;
-            context.ExitCallback = ExitCallback;
+            context.SetRunCallback(RunCallback);
+            context.SetExitCallback(ExitCallback);
         }
         else
         {
