@@ -205,21 +205,21 @@ namespace LionFire.Dependencies
 
                 if (tryCreateIfMissing)
                 {
+                    // Create, then publish unless another thread published first: every caller gets the one instance that
+                    // was set (ManualSingleton.GetGuaranteedInstance), instead of a racing caller's set throwing.
                     if (singletonFactory != null)
                     {
-                        result = singletonFactory();
-                        ManualSingleton<TInterface>.Instance = result;
-                        return result;
+                        return ManualSingleton<TInterface>.GetGuaranteedInstance(singletonFactory);
                     }
                     else if (!typeof(TImplementation).IsInterface)
                     {
                         if (DependencyLocatorConfiguration.UseServiceProviderToActivateSingletons && (serviceProvider ?? GetServiceProvider()) != null)
                         {
-                            return ManualSingleton<TInterface>.Instance = ActivatorUtilities.CreateInstance<TImplementation>(serviceProvider);
+                            return ManualSingleton<TInterface>.GetGuaranteedInstance(() => ActivatorUtilities.CreateInstance<TImplementation>(serviceProvider!));
                         }
                         else if (DependencyLocatorConfiguration.AllowDefaultSingletonActivatorOnDemand)
                         {
-                            return ManualSingleton<TInterface>.Instance = Activator.CreateInstance<TImplementation>();
+                            return ManualSingleton<TInterface>.GetGuaranteedInstance(() => Activator.CreateInstance<TImplementation>());
                         }
                     }
                 }
