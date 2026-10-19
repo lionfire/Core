@@ -23,6 +23,10 @@
     <Nullable>enable</Nullable>
     <RootNamespace>LionFire.HostMetrics</RootNamespace>
     <Configurations>Debug;Release</Configurations>
+    <!-- Consumed as a ProjectReference by host builds (axi-web's scripts/deploy.sh, the Silo's deploy), which build
+         Release. Core's Release GeneratePackageOnBuild + AfterPack hook (nuget push to the LionFireLocal source) would then
+         fail those builds on any machine without that feed. Still packable: `dotnet pack` it when a package is wanted. -->
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
   </PropertyGroup>
 
   <ItemGroup>
