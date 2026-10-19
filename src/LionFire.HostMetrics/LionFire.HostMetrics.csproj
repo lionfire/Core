@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    LionFire.HostMetrics: host sensor readers (Linux /proc and /sys) plus one process-wide sampler.
+
+    Readers: /proc/stat CPU busy delta, /proc/meminfo RAM and swap, DRM gpu_busy_percent, and hwmon
+    fan / CPU / GPU temperature discovery by chip name and label (never by the unstable hwmonN index),
+    with the "chip" / "chip/selector" override grammar. The sampler keeps a fixed history per source,
+    degrades each source on its own (3 consecutive failures, plausibility bounds, last good sensor kept
+    across a transient failure) and publishes immutable snapshots.
+
+    Deliberately dependency-light (hosting/options/logging abstractions only) so web hosts and workers can
+    take it without LionFire.Telemetry.Framework's OpenTelemetry graph. No UI: each app keeps its own Razor.
+    Linux-tolerant, not Linux-only: off Linux every source reports unavailable and nothing throws.
+
+    Consumers: axi-web (Axi.Web status bar), LionFire.Trading.Silo (status footer),
+    LionFire.Trading.Automation.Orleans (worker heartbeat CPU). Job Andre/261018-005.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>LionFire.HostMetrics</RootNamespace>
+    <Configurations>Debug;Release</Configurations>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LionFire.HostMetrics.Tests" />
+  </ItemGroup>
+
+</Project>
