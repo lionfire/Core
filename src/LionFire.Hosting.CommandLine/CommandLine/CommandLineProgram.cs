@@ -260,12 +260,34 @@ public class CommandLineProgram : IProgram, IFlex
     #endregion
 
     public Task<int> RunAsync(string[] args)
-        => new CommandLineBuilder(RootCommand)
+    {
+        var parser = new CommandLineBuilder(RootCommand)
                     //.If(GlobalHost, casted => casted.UseHost(args3 => GlobalHostBuilderInitializer.Create()) // FUTURE Maybe
                     .UseDefaults()
-                    .Build()
-                    .InvokeAsync(args.Length == 0 ? DefaultArgsList : args)
-            ;
+                    .Build();
+        return parser.InvokeAsync(ApplyDefaultArgs(parser, args));
+    }
+
+    /// <summary>
+    /// No args: DefaultArgsList. Args that open with an option the root command doesn't recognize (e.g. `--url=x`):
+    /// the default command (DefaultArgsList's leading non-option tokens) is prepended, so `app --url=x` runs as
+    /// `app run --url=x`. Anything else (a command, or a root option such as --help/--version) passes through.
+    /// </summary>
+    private string[] ApplyDefaultArgs(Parser parser, string[] args)
+    {
+        if (args.Length == 0) return DefaultArgsList;
+        if (!args[0].StartsWith('-')) return args; // a command, or a typo the parser should report as-is
+
+        var defaultCommand = DefaultArgsList.TakeWhile(a => !a.StartsWith('-')).ToArray();
+        if (defaultCommand.Length == 0) return args;
+
+        var parseResult = parser.Parse(args);
+        var opensWithUnknownOption = parseResult.CommandResult.Command == RootCommand
+            && parseResult.UnmatchedTokens.Count > 0
+            && parseResult.UnmatchedTokens[0] == args[0];
+
+        return opensWithUnknownOption ? [.. defaultCommand, .. args] : args;
+    }
 
     public Task<int> Handler(InvocationContext invocationContext)
         => this.GetBuilderBuilderHierarchy(invocationContext).FirstOrDefault()?.RunAsync(this, invocationContext) ?? Task.FromResult(0);
