@@ -59,32 +59,18 @@ public class StrideRuntimeServer : StrideRuntime<HeadlessSceneSystem>, IGameSett
             }
             else
             {
-                Settings = new GameSettings
-                {
-                    Configurations = new PlatformConfigurations(),
-                };
-                //var navSettings = Settings.Configurations.Get<NavigationSettings>();
-                //if (navSettings == null)
-                //{
-                //    var navConfigSettings = new ConfigurationOverride
-                //    {
-                //        Configuration = navSettings
-                //    };
-                //    Settings.Configurations.Configurations.Add(navConfigSettings);
-                //}
+                Settings = new GameSettings();
+                //Settings.GetOrCreateConfiguration<NavigationSettings>();
             }
             StrideServices.AddService<IGameSettingsService>(this);
         }
-        // Run server at a fixed rate, set manually via _physicGameTime
-        var physicsSettings = Settings.Configurations.Get<PhysicsSettings>() ?? new PhysicsSettings();
+        // Run server at a fixed rate, set manually via _physicGameTime.
+        // Stride 4.4 flattened GameSettings.Configurations into a list (no per-platform overrides);
+        // GetOrCreateConfiguration edits the existing entry or adds one.
+        var physicsSettings = Settings.GetOrCreateConfiguration<PhysicsSettings>();
         physicsSettings.Flags = PhysicsEngineFlags.ContinuousCollisionDetection;
         physicsSettings.FixedTimeStep = (float)StrideServerConfig.PhysicsFixedTimeStep.TotalSeconds;
         physicsSettings.MaxTickDuration = physicsSettings.FixedTimeStep;    // Important to keep this the same as FixedTimeStep since this makes BulletPhysics simulate exactly one step per update
-        var physicsConfigSettings = new ConfigurationOverride
-        {
-            Configuration = physicsSettings
-        };
-        Settings.Configurations.Configurations.Add(physicsConfigSettings);
         #endregion
     }
     //protected override async Task LoadMainScene()

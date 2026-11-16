@@ -55,7 +55,6 @@ using ULSession = UltralightNet.Session;
 //using ULMouseEvent = UltralightNet.ULMouseEvent;
 //using ULScrollEvent = UltralightNet.ULScrollEvent;
 using System.Drawing;
-using Silk.NET.OpenXR;
 using Stride.UI;
 
 #endif

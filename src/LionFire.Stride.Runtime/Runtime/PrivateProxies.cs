@@ -8,7 +8,6 @@ using Stride.Physics;
 using Stride.Engine;
 using System.Reflection;
 using Stride.Core.Mathematics;
-using SharpFont;
 
 namespace LionFire.Stride_;
 
