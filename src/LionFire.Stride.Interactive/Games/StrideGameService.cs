@@ -54,7 +54,25 @@ public class StrideGameService : IHostedService
     public Game Game => game;
     private Game game;
 
-    Task strideGameRunTask;
+    Thread? gameThread;
+
+    /// <summary>
+    /// Window title; Stride's default is the entry assembly's name. Set before the host starts.
+    /// </summary>
+    public string? WindowTitle { get; set; }
+
+    /// <summary>
+    /// Completes with the <see cref="Stride.Engine.Game"/> once its default scene (GameSettings.DefaultScene) is loaded,
+    /// i.e. <c>Game.SceneSystem.SceneInstance</c> is set. Faults if the game fails to start.
+    /// </summary>
+    public Task<Game> Ready => ready.Task;
+    private readonly TaskCompletionSource<Game> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// Completes when the game loop exits, for whatever reason.
+    /// </summary>
+    public Task Finished => finished.Task;
+    private readonly TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     #region Derived
 
@@ -68,46 +86,72 @@ public class StrideGameService : IHostedService
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        strideGameRunTask = Task.Run(() =>
+        // A dedicated thread rather than the thread pool: the game loop runs for the life of the app, and on Windows the
+        // window wants an STA thread.
+        gameThread = new Thread(RunGame) { Name = "Stride Game", IsBackground = true };
+        if (OperatingSystem.IsWindows()) gameThread.SetApartmentState(ApartmentState.STA);
+        gameThread.Start();
+        return Task.CompletedTask;
+    }
+
+    private void RunGame()
+    {
+        try
         {
             using (game = new Game())
             {
                 game.ConsoleLogLevel = LogMessageType.Debug;
                 game.ConsoleLogMode = ConsoleLogMode.Always;
-                Task.Run(async () =>
-                {
-                    while (game?.Window == null)
-                    {
-                        Logger.LogDebug("Waiting for Game.Window to appear...");
-                        await Task.Delay(200);
-                    }
-                    Logger.LogDebug("Waiting for Game window to appear...done.");
-                    game.Window.Closing += Window_Closing;
-                });
+                game.WindowCreated += Game_WindowCreated;
+                game.Script.AddTask(SignalReadyWhenSceneLoaded);
                 game.Run();
             }
-        });
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Stride Game failed.");
+            ready.TrySetException(ex);
+        }
+        finally
+        {
+            ready.TrySetCanceled();
+            finished.TrySetResult();
+            Logger.LogInformation("Stride Game finished.");
+        }
+    }
 
-        strideGameRunTask.ContinueWith(_ => OnGameFinished());
-        return Task.CompletedTask;
+    private async Task SignalReadyWhenSceneLoaded()
+    {
+        while (game.SceneSystem.SceneInstance == null) { await game.Script.NextFrame(); }
+        Logger.LogInformation("Stride Game ready: scene loaded.");
+        ready.TrySetResult(game);
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        game.Exit();
-        while (game.IsRunning)
-        {
-            await Task.Delay(100).ConfigureAwait(false);
-        }
+        var g = game;
+        if (g == null || finished.Task.IsCompleted) return;
+        g.Exit();
+        await finished.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     #endregion
 
     #region Handlers
 
-    void OnGameFinished()
+    private void Game_WindowCreated(object? sender, EventArgs e)
     {
-        Logger.LogInformation("Stride Game finished.");
+        // Runs on the game thread.
+        game.Window.Closing += Window_Closing;
+        game.Window.AllowUserResizing = true;
+        if (WindowTitle != null) game.Window.Title = WindowTitle;
+
+        // Launched without an activation token (e.g. from a terminal or a hosted service), window managers with
+        // focus-stealing prevention (KWin) open the window behind the active one. Ask for it to be raised.
+        if (game.Window.NativeWindow?.NativeWindow is Stride.Graphics.SDL.Window sdlWindow)
+        {
+            sdlWindow.BringToFront();
+        }
     }
 
     private void GlobalLogger_GlobalMessageLogged(ILogMessage obj)

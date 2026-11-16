@@ -134,6 +134,13 @@ public class UltralightUIScript : SyncScript
     //public string StartUrl { get; set; } = "http://google.com";
     public string StartUrl { get; set; } = "http://localhost:7150/";
 
+    /// <summary>
+    /// Optional: supplies the URL to load once the host has started, e.g. from the web server's bound addresses
+    /// (the port can move off its default when that one is taken). When it returns a value it overrides <see cref="StartUrl"/>.
+    /// Called on the game thread after the host's ApplicationStarted.
+    /// </summary>
+    public static Func<string?>? StartUrlResolver { get; set; }
+
     #endregion
 
     #region Dependencies
@@ -288,14 +295,18 @@ public class UltralightUIScript : SyncScript
         renderer = new Renderer(cfg);
 #elif ULNet
         //UltralightNet.Logger.LogMessage = LoggerCallback;    // TODO
-        AppCoreMethods.ulEnableDefaultLogger("z:/log/ultralight.log"); // TEMP HARDCODE HARDPATH
+        var logPath = Path.Combine(Path.GetTempPath(), "ultralight.log");
+        Logger.LogInformation("Ultralight log: {LogPath}", logPath);
+        AppCoreMethods.ulEnableDefaultLogger(logPath);
         AppCoreMethods.SetPlatformFontLoader();
         AppCoreMethods.ulEnablePlatformFileSystem(AssetDirectory);
 
         var cfg = new ULConfig();
 
         cfg.CachePath = Path.Combine(AssetDirectory, "Cache") + Path.DirectorySeparatorChar;
-        cfg.ResourcePathPrefix = Path.Combine(AssetDirectory, "resources") + Path.DirectorySeparatorChar;
+        // Relative to the platform file system root (AssetDirectory) set above. Ultralight exits the process if it
+        // can't load resources/icudt67l.dat, and an absolute path here doesn't resolve on Linux.
+        cfg.ResourcePathPrefix = "resources/";
 
         //cfg.UseGpuRenderer = false;
         //cfg.SetEnableImages(true);
@@ -410,8 +421,9 @@ public class UltralightUIScript : SyncScript
         if (startedLoadingStartUrl) return;
 
         startedLoadingStartUrl = true;
-        Logger.LogInformation($"Loading: {StartUrl}");
-        SetUrl(StartUrl);
+        var url = StartUrlResolver?.Invoke() ?? StartUrl;
+        Logger.LogInformation($"Loading: {url}");
+        SetUrl(url);
         renderer.Render();
     }
 
@@ -656,7 +668,18 @@ public class UltralightUIScript : SyncScript
         texture = Texture.New2D(this.GraphicsDevice, (int)width, (int)height, Stride.Graphics.PixelFormat.B8G8R8A8_UNorm_SRgb, TextureFlags.ShaderResource | TextureFlags.RenderTarget);
         sprite = new SpriteFromTexture();
 
-        if (renderer == null) { InitUltralight(); }
+        if (renderer == null)
+        {
+            // An exception escaping a script stops the whole Stride game; a broken HTML overlay shouldn't take the
+            // 3D view down with it. Update() is a no-op while renderer is null.
+            try { InitUltralight(); }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Ultralight failed to initialize; the HTML UI overlay is disabled.");
+                renderer = null;
+                return;
+            }
+        }
 
 #if ULNet
         session = renderer.DefaultSession;
