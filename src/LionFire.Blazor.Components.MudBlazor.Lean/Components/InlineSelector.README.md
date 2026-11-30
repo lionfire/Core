@@ -8,6 +8,7 @@ A flexible MudBlazor-based component for displaying selectable items inline with
 - **Inline Display**: Items are displayed horizontally with the selected item highlighted
 - **Selected Item Styling**: Selected item has a filled style with bright background color
 - **Unselected Item Styling**: Unselected items have transparent background and no border
+- **Pressed State**: Every inline option button carries `aria-pressed="true"` or `"false"`, so assistive technology hears which option is selected, not just sees the highlight
 
 ### Advanced Features
 - **Favorites Filter** (`FavoriteFunc`): When set, only displays items marked as favorite

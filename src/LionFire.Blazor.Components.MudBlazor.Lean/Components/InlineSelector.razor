@@ -31,6 +31,7 @@
                     Variant="@(isSelected ? Variant.Filled : Variant.Outlined)"
                     Color="@Color.Default"
                     OnClick="@(() => OnItemSelected(item))"
+                    aria-pressed="@(isSelected ? "true" : "false")"
                     Class="@GetItemClass(isSelected)"
                     Style="@GetItemStyle(isSelected, itemColor)">
                 </MudButton>
@@ -41,6 +42,7 @@
                     Variant="@GetItemVariant(isSelected)"
                     Color="@GetItemTextColor(isSelected)"
                     OnClick="@(() => OnItemSelected(item))"
+                    aria-pressed="@(isSelected ? "true" : "false")"
                     Size="@GetMudButtonSize()"
                     Class="@GetItemClass(isSelected)"
                     Style="@GetItemStyle(isSelected, itemColor)">
@@ -53,6 +55,7 @@
                     Variant="@GetItemVariant(isSelected)"
                     Color="@GetItemTextColor(isSelected)"
                     OnClick="@(() => OnItemSelected(item))"
+                    aria-pressed="@(isSelected ? "true" : "false")"
                     Size="@GetMudButtonSize()"
                     Class="@GetItemClass(isSelected)"
                     Style="@GetItemStyle(isSelected, itemColor)">
