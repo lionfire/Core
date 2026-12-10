@@ -7,7 +7,7 @@ A flexible MudBlazor-based component for displaying selectable items inline with
 ### Core Features
 - **Inline Display**: Items are displayed horizontally with the selected item highlighted
 - **Selected Item Styling**: Selected item has a filled style with bright background color
-- **Unselected Item Styling**: Unselected items have transparent background and no border
+- **Unselected Item Styling**: Unselected items have transparent background and no border. Their label is dimmed to `opacity: 0.75`, the lowest round value that keeps default text at 4.5:1 or better on a page background, surface or gray panel in light and dark themes (0.7 gave 4.25:1 in Light); don't go lower without re-checking contrast
 - **Pressed State**: Every inline option button carries `aria-pressed="true"` or `"false"`, so assistive technology hears which option is selected, not just sees the highlight
 
 ### Advanced Features

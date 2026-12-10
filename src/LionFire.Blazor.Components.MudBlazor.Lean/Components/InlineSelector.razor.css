@@ -73,9 +73,13 @@
    `::deep` from the in-component scoped wrappers (.inline-selector-items /
    .inline-selector-actions, which DO carry the scope id) makes these rules reach
    the child markup. */
+/* Unselected options are dimmed to .75, the lowest round opacity at which their Color.Default text still clears WCAG 4.5:1 on a
+   page background, surface or gray panel in every axi-web theme (Light is the binding case: .7 gave 4.25:1, the floor is .7394).
+   Do not lower it without re-checking light themes; the selected option stays at 1 with a pill and a heavier weight, so the
+   selected/unselected distinction does not depend on the dimming. */
 .inline-selector-items ::deep .inline-selector-item {
     transition: all 0.2s ease;
-    opacity: 0.7;
+    opacity: 0.75;
 }
 
 .inline-selector-items ::deep .inline-selector-item:hover {
