@@ -227,10 +227,21 @@
 
     private bool IsItemDisabled(TItem item) => ItemDisabledFunc?.Invoke(item) ?? false;
 
+    // For a value-type TItem (enum, bool, int) the unset DefaultItem is default(TItem), which is never null and would
+    // equal the first enum member / false / 0, painting that option outline-only for every selector that never asked
+    // for a default. Whether the caller supplied DefaultItem at all is therefore tracked separately.
+    private bool _defaultItemSupplied;
+
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        _defaultItemSupplied = parameters.TryGetValue<TItem>(nameof(DefaultItem), out _);
+        return base.SetParametersAsync(parameters);
+    }
+
     /// <summary>True when the current selection is the caller's <see cref="DefaultItem"/>, i.e. the
     /// highlight must render as an outline with no fill.</summary>
     private bool IsDefaultSelection =>
-        DefaultItem is not null && EqualityComparer<TItem>.Default.Equals(DefaultItem, SelectedItem);
+        _defaultItemSupplied && DefaultItem is not null && EqualityComparer<TItem>.Default.Equals(DefaultItem, SelectedItem);
 
     private bool isHovering;
     private bool dropdownOpen;
