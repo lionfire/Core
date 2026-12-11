@@ -91,6 +91,25 @@
     font-weight: 600;
 }
 
+/* Per-item disabled (ItemDisabledFunc). Deliberately not a native `disabled` button: MudBlazor would paint its 26%-opacity disabled
+   text, which fails 4.5:1. The label is information (the choice exists and is unavailable right now), so it is NOT exempt from the
+   text-contrast bar: it keeps the unselected floor of .75 above and must never go lower (a test pins this). Dimming is therefore not
+   available as the cue, because every unselected option already sits at the floor; the cues are strike-through (unselected options
+   only), a not-allowed cursor, no hover lift and aria-disabled. A disabled option that is the current selection keeps opacity 1, the
+   pill and a plain label, so a fully disabled (read-only) selector still shows its value legibly. */
+.inline-selector-items ::deep .inline-selector-item-disabled {
+    cursor: not-allowed;
+}
+
+.inline-selector-items ::deep .inline-selector-item.inline-selector-item-disabled {
+    text-decoration: line-through;
+}
+
+.inline-selector-items ::deep .inline-selector-item.inline-selector-item-disabled:hover {
+    opacity: 0.75;
+    background-color: transparent;
+}
+
 /* Lift the option buttons above the sliding indicator (z-index: 0) so their
    labels render on top of the highlight rather than behind it. */
 .inline-selector-items ::deep .inline-selector-item,

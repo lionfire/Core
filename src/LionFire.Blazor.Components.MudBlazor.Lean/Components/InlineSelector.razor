@@ -24,6 +24,7 @@
             var itemIndex = Items.ToList().IndexOf(item);
             var itemColor = GetItemColor(item, itemIndex);
             var itemContent = GetItemContent(item);
+            var isDisabled = IsItemDisabled(item);
 
             @if (Size == InlineSelectorSize.Square)
             {
@@ -32,7 +33,9 @@
                     Color="@Color.Default"
                     OnClick="@(() => OnItemSelected(item))"
                     aria-pressed="@(isSelected ? "true" : "false")"
-                    Class="@GetItemClass(isSelected)"
+                    aria-disabled="@(isDisabled ? "true" : null)"
+                    DisableRipple="@isDisabled"
+                    Class="@GetItemClass(isSelected, isDisabled)"
                     Style="@GetItemStyle(isSelected, itemColor)">
                 </MudButton>
             }
@@ -43,8 +46,10 @@
                     Color="@GetItemTextColor(isSelected)"
                     OnClick="@(() => OnItemSelected(item))"
                     aria-pressed="@(isSelected ? "true" : "false")"
+                    aria-disabled="@(isDisabled ? "true" : null)"
+                    DisableRipple="@isDisabled"
                     Size="@GetMudButtonSize()"
-                    Class="@GetItemClass(isSelected)"
+                    Class="@GetItemClass(isSelected, isDisabled)"
                     Style="@GetItemStyle(isSelected, itemColor)">
                     @itemContent
                 </MudButton>
@@ -56,8 +61,10 @@
                     Color="@GetItemTextColor(isSelected)"
                     OnClick="@(() => OnItemSelected(item))"
                     aria-pressed="@(isSelected ? "true" : "false")"
+                    aria-disabled="@(isDisabled ? "true" : null)"
+                    DisableRipple="@isDisabled"
                     Size="@GetMudButtonSize()"
-                    Class="@GetItemClass(isSelected)"
+                    Class="@GetItemClass(isSelected, isDisabled)"
                     Style="@GetItemStyle(isSelected, itemColor)">
                     @ItemTemplate(item)
                 </MudButton>
@@ -99,12 +106,15 @@
             @foreach (var item in AllItems)
             {
                 var isSelected = EqualityComparer<TItem>.Default.Equals(item, SelectedItem);
+                var isDisabled = IsItemDisabled(item);
                 <div class="inline-selector-dropdown-item" style="display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important;">
                     <MudButton
                         Variant="@(isSelected ? Variant.Filled : Variant.Text)"
                         Color="@(isSelected ? Color.Primary : Color.Default)"
-                        OnClick="@(() => { OnItemSelected(item); dropdownOpen = false; })"
-                        Style="justify-content: flex-start;">
+                        OnClick="@(() => { OnItemSelected(item); if (!isDisabled) dropdownOpen = false; })"
+                        aria-disabled="@(isDisabled ? "true" : null)"
+                        DisableRipple="@isDisabled"
+                        Style="@(isDisabled ? "justify-content: flex-start; cursor: not-allowed; text-decoration: line-through;" : "justify-content: flex-start;")">
                         @ItemTemplate(item)
                     </MudButton>
 
@@ -190,6 +200,32 @@
     /// </summary>
     [Parameter]
     public TItem? DefaultItem { get; set; }
+
+    /// <summary>
+    /// Opt-in: clicking the already-selected option clears the selection instead of doing nothing.
+    /// <see cref="SelectedItem"/> becomes <c>default(TItem)</c> (null for strings, reference types and
+    /// nullable value types) and <see cref="SelectedItemChanged"/> fires with that value. Off by default
+    /// so existing consumers keep the "a click on the current option is a no-op" behaviour. A disabled
+    /// option can never be deselected (see <see cref="ItemDisabledFunc"/>). For a value-type
+    /// <typeparamref name="TItem"/> use its nullable form (<c>Kind?</c>) so "nothing" is representable.
+    /// </summary>
+    [Parameter]
+    public bool AllowDeselect { get; set; }
+
+    /// <summary>
+    /// Per-option disabled state. A disabled option cannot be selected or deselected (the click is ignored
+    /// and <see cref="SelectedItemChanged"/> does not fire) and renders <c>aria-disabled="true"</c>, the
+    /// <c>inline-selector-item-disabled</c> class, a not-allowed cursor and no hover lift; an unselected
+    /// disabled option is also struck through (a disabled option that is the current selection keeps its pill and a plain label).
+    /// It is deliberately NOT a native <c>disabled</c> button: that would take MudBlazor's 26%-opacity
+    /// disabled text colour, which fails WCAG 4.5:1. The label keeps the same opacity floor as any
+    /// unselected option (0.75, see the stylesheet), because a disabled option is information (it tells
+    /// the user the choice exists and is unavailable right now), not inert decoration.
+    /// </summary>
+    [Parameter]
+    public Func<TItem, bool>? ItemDisabledFunc { get; set; }
+
+    private bool IsItemDisabled(TItem item) => ItemDisabledFunc?.Invoke(item) ?? false;
 
     /// <summary>True when the current selection is the caller's <see cref="DefaultItem"/>, i.e. the
     /// highlight must render as an outline with no fill.</summary>
@@ -357,10 +393,18 @@
 
     private async Task OnItemSelected(TItem item)
     {
-        if (EqualityComparer<TItem>.Default.Equals(SelectedItem, item))
+        if (IsItemDisabled(item))
             return;
 
-        SelectedItem = item;
+        var deselecting = false;
+        if (EqualityComparer<TItem>.Default.Equals(SelectedItem, item))
+        {
+            if (!AllowDeselect)
+                return;
+            deselecting = true;
+        }
+
+        SelectedItem = deselecting ? default : item;
 
         // Snap the highlight to the clicked item NOW, before invoking the consumer's
         // SelectedItemChanged. That handler may do slow work (e.g. a disk/DB load to
@@ -371,7 +415,7 @@
         StateHasChanged();
         await Task.Yield();
 
-        await SelectedItemChanged.InvokeAsync(item);
+        await SelectedItemChanged.InvokeAsync(deselecting ? default! : item);
     }
 
     private async Task OnToggleFavorite(TItem item)
@@ -442,9 +486,10 @@
         };
     }
 
-    private string GetItemClass(bool isSelected)
+    private string GetItemClass(bool isSelected, bool isDisabled = false)
     {
-        var baseClass = isSelected ? "inline-selector-item-selected" : "inline-selector-item";
+        var baseClass = (isSelected ? "inline-selector-item-selected" : "inline-selector-item")
+                        + (isDisabled ? " inline-selector-item-disabled" : "");
         var sizeClass = Size switch
         {
             InlineSelectorSize.Compact => "inline-selector-compact",

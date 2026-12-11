@@ -8,6 +8,8 @@ A flexible MudBlazor-based component for displaying selectable items inline with
 - **Inline Display**: Items are displayed horizontally with the selected item highlighted
 - **Selected Item Styling**: Selected item has a filled style with bright background color
 - **Unselected Item Styling**: Unselected items have transparent background and no border. Their label is dimmed to `opacity: 0.75`, the lowest round value that keeps default text at 4.5:1 or better on a page background, surface or gray panel in light and dark themes (0.7 gave 4.25:1 in Light); don't go lower without re-checking contrast
+- **Deselect on re-click** (`AllowDeselect`, opt-in, default off): clicking the already-selected option clears the selection. `SelectedItem` becomes `default(TItem)` (null for strings, other reference types and nullable value types) and `SelectedItemChanged` fires with it. Use a nullable `TItem` (for example `Kind?`) when `TItem` would otherwise be a value type. The caller decides what "nothing selected" means (usually the same as its default/"all" state); the component never substitutes `DefaultItem` back in
+- **Per-item disabled** (`ItemDisabledFunc`): a disabled option can't be selected or deselected (its click is ignored, `SelectedItemChanged` does not fire), carries `aria-disabled="true"` and the `inline-selector-item-disabled` class, shows a not-allowed cursor and gets no hover lift. An unselected disabled option is struck through; a disabled option that is the current selection keeps its pill and a plain label, so a fully disabled selector (`ItemDisabledFunc="@(_ => readOnly)"`) still shows its value legibly. See "Disabled options and contrast" below
 - **Pressed State**: Every inline option button carries `aria-pressed="true"` or `"false"`, so assistive technology hears which option is selected, not just sees the highlight
 
 ### Advanced Features
@@ -40,6 +42,8 @@ A flexible MudBlazor-based component for displaying selectable items inline with
 | `ItemMinHeight` | `string?` | null | Minimum height for items in CSS units (e.g., "12px", "0.5rem"). Overrides size defaults |
 | `Shape` | `InlineSelectorShape` | `Rectangular` | Corner shape of the items and the sliding highlight: `Rectangular` — square corners (default) — or `Pill` |
 | `DefaultItem` | `TItem?` | null | This selector's default value ("all", "any", "active"). While selected, the highlight renders **outline only, no fill**, so a control resting on its default doesn't read as a deliberately-narrowed one |
+| `AllowDeselect` | `bool` | false | Opt-in. Clicking the already-selected option clears the selection: `SelectedItem` becomes `default(TItem)` and `SelectedItemChanged` fires with it. Off by default, so re-clicking the current option stays a no-op. A disabled option is never deselected |
+| `ItemDisabledFunc` | `Func<TItem, bool>?` | null | Per-option disabled state: not clickable, `aria-disabled="true"`, not-allowed cursor, no hover lift, struck through when unselected. Evaluated on every render, so it follows the caller's state |
 
 ## Usage Examples
 
@@ -211,6 +215,24 @@ A flexible MudBlazor-based component for displaying selectable items inline with
                 ItemMinHeight="1.5rem" />
 ```
 
+### Deselect and disabled options
+
+```razor
+<!-- Click the selected option again to clear it; "blocked" can't be chosen while herdr is down. -->
+<InlineSelector TItem="string"
+                Items="@kinds"
+                SelectedItem="@kind"
+                SelectedItemChanged="@(k => kind = k)"
+                AllowDeselect="true"
+                ItemDisabledFunc="@(k => k == "blocked" && !herdrReachable)" />
+```
+
+With `AllowDeselect` the handler receives `null` on a re-click, so treat null as "no filter" (or whatever your unselected state is). `DefaultItem` is unrelated to deselecting: if the default item is the selected one and is clicked again it is deselected too.
+
+#### Disabled options and contrast
+
+A disabled option is not a native `disabled` button, because MudBlazor paints a disabled button's text at 26% opacity, far below the 4.5:1 text-contrast bar. The label is information (the choice exists and is unavailable right now), so it stays inside that bar: it keeps the unselected opacity floor of `0.75` and must never go lower. Because every unselected option already sits at that floor, "dimmed" can't be the disabled cue; the cues are the strike-through (unselected options only), the not-allowed cursor, the missing hover lift and `aria-disabled`. A caller that wants an explanation puts it in a tooltip on the item template.
+
 ## Styling
 
 The component includes scoped CSS that can be overridden:
@@ -219,6 +241,7 @@ The component includes scoped CSS that can be overridden:
 - `.inline-selector-items`: Items wrapper
 - `.inline-selector-item`: Individual item (unselected)
 - `.inline-selector-item-selected`: Selected item
+- `.inline-selector-item-disabled`: Added to a disabled item (selected or not)
 - `.inline-selector-actions`: Action buttons container (right side)
 - `.inline-selector-dropdown-button`: Dropdown arrow button
 - `.inline-selector-create-button`: Create (+) button
