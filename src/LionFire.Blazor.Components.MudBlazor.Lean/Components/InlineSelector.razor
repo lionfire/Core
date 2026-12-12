@@ -178,6 +178,29 @@
     [Parameter]
     public MudBlazor.Color? SelectedItemColor { get; set; }
 
+    /// <summary>
+    /// Opt-in per-item selected colour: the pill behind the selected option is a solid fill of the colour this returns for
+    /// that option, and its label takes that palette colour's contrast text (<c>--mud-palette-&lt;name&gt;-text</c>), so the
+    /// pair is whatever the theme's <c>*ContrastText</c> says (the caller must keep that at 4.5:1). Return null (or
+    /// <see cref="MudBlazor.Color.Default"/>) for an option that should keep the ordinary translucent primary pill; options
+    /// that are not selected are never coloured. Wins over <see cref="SelectedItemColor"/> for the options it colours, and is
+    /// ignored while the <see cref="DefaultItem"/> is selected (outline only) and in <see cref="InlineSelectorSize.Square"/>.
+    /// </summary>
+    [Parameter]
+    public Func<TItem, MudBlazor.Color?>? SelectedItemColorFunc { get; set; }
+
+    /// <summary>The per-item colour of the current selection, or null when the selection takes the ordinary pill.</summary>
+    private MudBlazor.Color? SelectedPerItemColor
+    {
+        get
+        {
+            if (SelectedItemColorFunc is null || SelectedItem is null || IsDefaultSelection || Size == InlineSelectorSize.Square)
+                return null;
+            var color = SelectedItemColorFunc(SelectedItem);
+            return color is null or MudBlazor.Color.Default ? null : color;
+        }
+    }
+
     [Parameter]
     public string? ItemMinWidth { get; set; }
 
@@ -277,6 +300,10 @@
             if (IsDefaultSelection)
                 return string.Empty;
 
+            // A per-item colour (SelectedItemColorFunc) is a solid fill of that colour, no outline.
+            if (SelectedPerItemColor is { } perItem)
+                return $"background-color: {GetColorValue(perItem)}; border-color: transparent;";
+
             // Otherwise the default look is the soft translucent highlight defined in scoped CSS, so
             // emit nothing. A caller-supplied SelectedItemColor opts into a solid fill of that colour
             // (with no outline) instead.
@@ -305,6 +332,9 @@
         // pill instead takes default text for contrast against the opaque fill.
         // The default item's outline is primary-coloured, so its label matches it rather than taking
         // the against-a-solid-fill treatment.
+        // A per-item colour sets the label's colour inline (its contrast text), so MudButton's own colour is moot there.
+        if (isSelected && SelectedPerItemColor is not null)
+            return Color.Default;
         if (UseIndicator && _jsReady && isSelected)
             return SelectedItemColor.HasValue && !IsDefaultSelection ? Color.Default : Color.Primary;
         return isSelected && SelectedItemColor == null ? Color.Primary : Color.Default;
@@ -552,7 +582,15 @@
         // Background color for selected items or square mode. When the sliding
         // indicator is live it owns the selected background (it carries
         // SelectedItemColor too — see IndicatorStyle), so skip the per-button fill.
-        if (isSelected && !IsDefaultSelection && SelectedItemColor != null && !(UseIndicator && _jsReady))
+        if (isSelected && SelectedPerItemColor is { } perItemColor)
+        {
+            // Per-item colour: the label is that palette colour's contrast text; before the indicator is placed the
+            // button carries the fill itself (the indicator owns it afterwards).
+            if (!(UseIndicator && _jsReady))
+                styles.Add($"background-color: {GetColorValue(perItemColor)}");
+            styles.Add($"color: {GetContrastTextValue(perItemColor)}");
+        }
+        else if (isSelected && !IsDefaultSelection && SelectedItemColor != null && !(UseIndicator && _jsReady))
         {
             var colorValue = GetColorValue(SelectedItemColor.Value);
             styles.Add($"background-color: {colorValue}");
@@ -632,6 +670,22 @@
         }
 
         return string.Join("; ", styles);
+    }
+
+    /// <summary>The theme's text colour for a label sitting on that palette colour's fill (MudBlazor emits one per colour).</summary>
+    private static string GetContrastTextValue(MudBlazor.Color color)
+    {
+        return color switch
+        {
+            MudBlazor.Color.Secondary => "var(--mud-palette-secondary-text)",
+            MudBlazor.Color.Tertiary => "var(--mud-palette-tertiary-text)",
+            MudBlazor.Color.Info => "var(--mud-palette-info-text)",
+            MudBlazor.Color.Success => "var(--mud-palette-success-text)",
+            MudBlazor.Color.Warning => "var(--mud-palette-warning-text)",
+            MudBlazor.Color.Error => "var(--mud-palette-error-text)",
+            MudBlazor.Color.Dark => "var(--mud-palette-dark-text)",
+            _ => "var(--mud-palette-primary-text)"
+        };
     }
 
     private string GetColorValue(MudBlazor.Color color)

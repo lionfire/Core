@@ -38,6 +38,7 @@ A flexible MudBlazor-based component for displaying selectable items inline with
 | `ItemTextFunc` | `Func<TItem, string>?` | null | Function to extract text from item for Abbreviated/SingleLetter modes |
 | `ItemColorSource` | `Func<TItem, Color>?` | null | Function to get color for each item. If null, rotates through default colors |
 | `SelectedItemColor` | `Color?` | null | Custom color for the selected item. If null, uses MudBlazor's Primary color |
+| `SelectedItemColorFunc` | `Func<TItem, Color?>?` | null | Opt-in per-option selected colour: the selected option's pill is a solid fill of the colour returned for it and its label takes that palette colour's contrast text (`--mud-palette-<name>-text`). Null / `Color.Default` keeps the ordinary translucent primary pill; unselected options stay plain. Wins over `SelectedItemColor` where it colours; ignored for `DefaultItem` and `Square`. See "Per-item selected colour" |
 | `ItemMinWidth` | `string?` | null | Minimum width for items in CSS units (e.g., "12px", "0.5rem"). Overrides size defaults |
 | `ItemMinHeight` | `string?` | null | Minimum height for items in CSS units (e.g., "12px", "0.5rem"). Overrides size defaults |
 | `Shape` | `InlineSelectorShape` | `Rectangular` | Corner shape of the items and the sliding highlight: `Rectangular` — square corners (default) — or `Pill` |
@@ -232,6 +233,19 @@ With `AllowDeselect` the handler receives `null` on a re-click, so treat null as
 #### Disabled options and contrast
 
 A disabled option is not a native `disabled` button, because MudBlazor paints a disabled button's text at 26% opacity, far below the 4.5:1 text-contrast bar. The label is information (the choice exists and is unavailable right now), so it stays inside that bar: it keeps the unselected opacity floor of `0.75` and must never go lower. Because every unselected option already sits at that floor, "dimmed" can't be the disabled cue; the cues are the strike-through (unselected options only), the not-allowed cursor, the missing hover lift and `aria-disabled`. A caller that wants an explanation puts it in a tooltip on the item template.
+
+### Per-item selected colour
+
+```razor
+<!-- Selecting an option paints its pill in that option's palette colour; Low keeps the ordinary pill. -->
+<InlineSelector TItem="int?"
+                Items="@priorities"
+                SelectedItem="@priority"
+                SelectedItemChanged="@(p => priority = p)"
+                SelectedItemColorFunc="@(p => p switch { 90 => Color.Error, 70 => Color.Warning, 50 => Color.Success, _ => null })" />
+```
+
+The fill is `var(--mud-palette-<name>)` and the label is `var(--mud-palette-<name>-text)`, i.e. the theme's `*ContrastText` for that colour. The component cannot make that pair legible: the theme must set each `*ContrastText` it hands out so the pair clears 4.5:1 (MudBlazor's default is white, which fails on light fills such as amber). The pill fades between colours (0.2s) as it slides; the label colour fades in step.
 
 ## Styling
 
