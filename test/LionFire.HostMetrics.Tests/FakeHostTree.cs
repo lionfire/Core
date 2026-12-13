@@ -3,7 +3,7 @@ using LionFire.HostMetrics;
 namespace LionFire.HostMetrics.Tests;
 
 /// <summary>
-/// A throwaway fake /proc + /sys tree in a temp dir: /proc/stat, /proc/meminfo, a drm root and a hwmon root. hwmon
+/// A throwaway fake /proc + /sys tree in a temp dir: /proc/stat, /proc/meminfo, /proc/diskstats, a drm root, a hwmon root and a block root. hwmon
 /// directories take arbitrary indices on purpose, because discovery must go by each chip's <c>name</c> file.
 /// </summary>
 public sealed class FakeHostTree : IDisposable
@@ -13,6 +13,8 @@ public sealed class FakeHostTree : IDisposable
     public string Meminfo => Path.Combine(Root, "proc", "meminfo");
     public string Drm => Path.Combine(Root, "drm");
     public string Hwmon => Path.Combine(Root, "hwmon");
+    public string Diskstats => Path.Combine(Root, "proc", "diskstats");
+    public string Block => Path.Combine(Root, "block");
 
     public FakeHostTree()
     {
@@ -23,9 +25,9 @@ public sealed class FakeHostTree : IDisposable
 
     public void Dispose() { try { Directory.Delete(Root, true); } catch { } }
 
-    public HostMetricsPaths Paths => new(Stat, Meminfo, Drm, Hwmon);
+    public HostMetricsPaths Paths => new(Stat, Meminfo, Drm, Hwmon) { ProcDiskstats = Diskstats, SysBlockRoot = Block };
 
-    public HostMetricsSampler Sampler(HostMetricsOptions options) => new(options, Paths);
+    public HostMetricsSampler Sampler(HostMetricsOptions options, TimeProvider? time = null) => new(options, Paths, time: time);
 
     public HostMetricsSampler Sampler(string? fan = null, int history = 10, string? cpuTemp = null, string? gpuTemp = null) =>
         Sampler(new HostMetricsOptions { FanSensor = fan, HistoryPoints = history, CpuTempSensor = cpuTemp, GpuTempSensor = gpuTemp });
@@ -57,6 +59,19 @@ public sealed class FakeHostTree : IDisposable
         var node = Path.Combine(dev, "gpu_busy_percent");
         File.WriteAllText(node, busy + "\n");
         return node;
+    }
+
+    /// <summary>Writes /proc/diskstats with one row per device, in the kernel's 20-column layout.</summary>
+    public void WriteDiskstats(params (string device, ulong sectorsRead, ulong sectorsWritten)[] rows) =>
+        File.WriteAllText(Diskstats, string.Concat(rows.Select((r, i) =>
+            $" 259       {i} {r.device} 1001 2 {r.sectorsRead} 3004 5005 6 {r.sectorsWritten} 7008 0 8 9 10 11 12 13 14 15\n")));
+
+    /// <summary>A whole block device under /sys/block; only a physical one has a <c>device</c> entry.</summary>
+    public void BlockDevice(string name, bool physical, bool hidden = false)
+    {
+        var dir = Path.Combine(Block, name.Replace('/', '!'));
+        Directory.CreateDirectory(physical ? Path.Combine(dir, "device") : dir);
+        File.WriteAllText(Path.Combine(dir, "hidden"), hidden ? "1\n" : "0\n");
     }
 
     /// <summary>The verita layout: k10temp Tctl, amdgpu edge, cros_ec with a fan and cpu@4c among other sensors, nvme noise.</summary>

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace LionFire.HostMetrics;
 
 /// <summary>
-/// One process-wide sampler of the HOST's CPU, GPU, RAM/swap, fan speed and CPU/GPU temperature. Singleton hosted
+/// One process-wide sampler of the HOST's CPU, GPU, RAM/swap, disk throughput, fan speed and CPU/GPU temperature. Singleton hosted
 /// service (register with <see cref="LionFire.Hosting.HostMetricsServiceCollectionExtensions.AddHostMetrics"/>): UI circuits
 /// only subscribe to <see cref="Changed"/> and read <see cref="Current"/>; none of them sample.
 /// </summary>
@@ -28,19 +28,25 @@ public sealed class HostMetricsSampler : BackgroundService
     private readonly CpuUsageReader _cpuReader;
     private readonly GpuBusyReader _gpuReader;
     private readonly MemoryReader _memReader;
+    private readonly DiskIoReader _diskReader;
     private readonly HwmonSensorReader _fanReader, _cpuTempReader, _gpuTempReader;
 
-    private readonly MetricHistory _cpu, _gpu, _ram, _swap, _fan, _cpuTemp, _gpuTemp;
+    private readonly MetricHistory _cpu, _gpu, _ram, _swap, _fan, _cpuTemp, _gpuTemp, _diskRead, _diskWrite;
     private double _fanMax = 1;
     private long _swapTotalKb;
+    private string? _diskSource;
 
     private volatile HostMetricsSnapshot _current = HostMetricsSnapshot.Empty;
 
     public HostMetricsSampler(IOptions<HostMetricsOptions> options, ILogger<HostMetricsSampler> log)
         : this(options.Value, HostMetricsPaths.Linux, log) { }
 
-    /// <summary>Explicit options and filesystem roots; tests point <paramref name="paths"/> at a fake tree.</summary>
-    public HostMetricsSampler(HostMetricsOptions options, HostMetricsPaths paths, ILogger<HostMetricsSampler>? log = null)
+    /// <summary>
+    /// Explicit options and filesystem roots; tests point <paramref name="paths"/> at a fake tree and may drive the clock the
+    /// disk rates are measured against through <paramref name="time"/>.
+    /// </summary>
+    public HostMetricsSampler(HostMetricsOptions options, HostMetricsPaths paths, ILogger<HostMetricsSampler>? log = null,
+        TimeProvider? time = null)
     {
         _options = options;
         _log = (ILogger?)log ?? NullLogger.Instance;
@@ -49,12 +55,14 @@ public sealed class HostMetricsSampler : BackgroundService
         _cpuReader = new CpuUsageReader(paths);
         _gpuReader = new GpuBusyReader(paths);
         _memReader = new MemoryReader(paths);
+        _diskReader = new DiskIoReader(paths, time);
         _fanReader = HwmonSensorReader.Fan(paths, options.FanSensor, _log);
         _cpuTempReader = HwmonSensorReader.Temperature(paths, options.CpuTempSensor, isGpu: false, _log);
         _gpuTempReader = HwmonSensorReader.Temperature(paths, options.GpuTempSensor, isGpu: true, _log);
 
         _cpu = new(_capacity); _gpu = new(_capacity); _ram = new(_capacity); _swap = new(_capacity);
         _fan = new(_capacity); _cpuTemp = new(_capacity); _gpuTemp = new(_capacity);
+        _diskRead = new(_capacity); _diskWrite = new(_capacity);
     }
 
     /// <summary>False when disabled by config or when the host is not Linux; a UI renders nothing then.</summary>
@@ -112,6 +120,15 @@ public sealed class HostMetricsSampler : BackgroundService
         _cpuTemp.Track(_cpuTempReader.Read());
         _gpuTemp.Track(_gpuTempReader.Read());
 
+        // Like the CPU, the first disk read only primes the delta.
+        var io = _diskReader.Sample();
+        _diskRead.Track(io?.ReadBytesPerSecond);
+        if (io is { } d)
+        {
+            _diskWrite.Add(d.WriteBytesPerSecond); // one write per read, so the two lines stay aligned
+            _diskSource = $"/proc/diskstats ({string.Join(", ", d.Disks)})";
+        }
+
         _current = BuildSnapshot(now);
         try { Changed?.Invoke(); }
         catch (Exception ex) { _log.LogDebug(ex, "Host metrics subscriber threw"); }
@@ -119,7 +136,7 @@ public sealed class HostMetricsSampler : BackgroundService
 
     private HostMetricsSnapshot BuildSnapshot(DateTimeOffset now)
     {
-        var list = new List<MetricSeries>(6);
+        var list = new List<MetricSeries>(7);
         if (_fan.Healthy)
         {
             // Autoscale upward with headroom; never below 1000 so an idle 0..300 RPM wiggle is not blown up to full height.
@@ -137,6 +154,12 @@ public sealed class HostMetricsSampler : BackgroundService
         if (_ram.Healthy)
             list.Add(new MetricSeries(HostMetricIds.Ram, "RAM", "%", _ram.ToArray(),
                 _swapTotalKb > 0 && _swap.Count > 0 ? _swap.ToArray() : null, "swap", 100, MetricKind.Spark, "/proc/meminfo"));
+        if (_diskRead.Healthy)
+        {
+            double[] read = _diskRead.ToArray(), write = _diskWrite.ToArray();
+            list.Add(new MetricSeries(HostMetricIds.DiskIo, "DISK", " B/s", read, write, "write",
+                ThroughputScale.For(read.Concat(write)), MetricKind.Spark, _diskSource));
+        }
         return new HostMetricsSnapshot(now, _capacity, _options.EffectiveIntervalSeconds, list);
     }
 

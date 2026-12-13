@@ -104,4 +104,22 @@ public static class HostMetricsParsers
         percent = Math.Clamp(v, 0, 100);
         return true;
     }
+
+    /// <summary>
+    /// Parses one <c>/proc/diskstats</c> row into the device name and its cumulative sectors read and written. The sector
+    /// counters are unsigned and always in 512-byte units, whatever the device's own sector size.
+    /// </summary>
+    public static bool TryParseDiskstatsLine(string? line, out string device, out ulong sectorsRead, out ulong sectorsWritten)
+    {
+        device = ""; sectorsRead = sectorsWritten = 0;
+        if (line is null) return false;
+        // major minor name | reads merged SECTORS ms | writes merged SECTORS ms | ...
+        var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 10
+            || !ulong.TryParse(parts[5], NumberStyles.None, CultureInfo.InvariantCulture, out sectorsRead)
+            || !ulong.TryParse(parts[9], NumberStyles.None, CultureInfo.InvariantCulture, out sectorsWritten))
+            return false;
+        device = parts[2];
+        return true;
+    }
 }

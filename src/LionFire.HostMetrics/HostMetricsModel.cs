@@ -9,6 +9,8 @@ public static class HostMetricIds
     public const string GpuTemp = "gpu-temp";
     public const string Gpu = "gpu";
     public const string Ram = "ram";
+    /// <summary>Physical-disk throughput in bytes per second: read is the primary line, write the secondary.</summary>
+    public const string DiskIo = "disk-io";
 }
 
 /// <summary>What kind of reading a series is, so a UI can pick its graphic.</summary>
@@ -32,7 +34,7 @@ public sealed record HwmonSensor(string Path, string Chip, string File, string? 
 
 /// <summary>
 /// One source's recent history, oldest first. <see cref="Secondary"/> is an optional second line on the same scale (swap on
-/// the RAM series). <see cref="Source"/> says where the reading comes from (<c>/proc/stat</c>, or a hwmon sensor's
+/// the RAM series, writes on the disk series). <see cref="Source"/> says where the reading comes from (<c>/proc/stat</c>, or a hwmon sensor's
 /// <see cref="HwmonSensor.Describe"/>); <see cref="Sensor"/> is that hwmon sensor, when there is one.
 /// </summary>
 public sealed record MetricSeries(
@@ -59,7 +61,7 @@ public sealed record MetricSeries(
 /// <summary>
 /// Immutable point-in-time copy of every available series, safe to hand to any thread or Blazor circuit. A source the
 /// host does not have, or one that has failed <see cref="HostMetricsSampler.MaxFailures"/> reads in a row, is simply
-/// absent. Collection order is fan, CPU, CPU temperature, GPU temperature, GPU, RAM; display order is the UI's choice.
+/// absent. Collection order is fan, CPU, CPU temperature, GPU temperature, GPU, RAM, disk; display order is the UI's choice.
 /// </summary>
 public sealed record HostMetricsSnapshot(DateTimeOffset At, int Capacity, int IntervalSeconds, IReadOnlyList<MetricSeries> Series)
 {

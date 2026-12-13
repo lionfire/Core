@@ -3,9 +3,9 @@
   <!--
     LionFire.HostMetrics: host sensor readers (Linux /proc and /sys) plus one process-wide sampler.
 
-    Readers: /proc/stat CPU busy delta, /proc/meminfo RAM and swap, DRM gpu_busy_percent, and hwmon
-    fan / CPU / GPU temperature discovery by chip name and label (never by the unstable hwmonN index),
-    with the "chip" / "chip/selector" override grammar. The sampler keeps a fixed history per source,
+    Readers: /proc/stat CPU busy delta, /proc/meminfo RAM and swap, /proc/diskstats throughput of the physical
+    disks, DRM gpu_busy_percent, and hwmon fan / CPU / GPU temperature discovery by chip name and label (never
+    by the unstable hwmonN index), with the "chip" / "chip/selector" override grammar. The sampler keeps a fixed history per source,
     degrades each source on its own (3 consecutive failures, plausibility bounds, last good sensor kept
     across a transient failure) and publishes immutable snapshots.
 

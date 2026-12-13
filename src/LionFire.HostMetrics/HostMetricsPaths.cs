@@ -5,7 +5,18 @@ public sealed record HostMetricsPaths(string ProcStat, string ProcMeminfo, strin
 {
     /// <summary>The real kernel trees. Marked <see cref="IsLiveHost"/>, so off Linux they read as unavailable without touching the disk.</summary>
     public static HostMetricsPaths Linux { get; } =
-        new("/proc/stat", "/proc/meminfo", "/sys/class/drm", "/sys/class/hwmon") { IsLiveHost = true };
+        new("/proc/stat", "/proc/meminfo", "/sys/class/drm", "/sys/class/hwmon")
+        {
+            IsLiveHost = true,
+            ProcDiskstats = "/proc/diskstats",
+            SysBlockRoot = "/sys/block",
+        };
+
+    /// <summary><c>/proc/diskstats</c>, or null when this tree has none; the disk source is then unavailable.</summary>
+    public string? ProcDiskstats { get; init; }
+
+    /// <summary><c>/sys/block</c>, which is what tells a physical disk from a stacked or in-RAM one. Null like <see cref="ProcDiskstats"/>.</summary>
+    public string? SysBlockRoot { get; init; }
 
     /// <summary>True for the real kernel trees (<see cref="Linux"/>); false for a test tree.</summary>
     public bool IsLiveHost { get; init; }
