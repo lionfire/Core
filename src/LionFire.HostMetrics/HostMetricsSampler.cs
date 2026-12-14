@@ -28,6 +28,7 @@ public sealed class HostMetricsSampler : BackgroundService
     private readonly CpuUsageReader _cpuReader;
     private readonly GpuBusyReader _gpuReader;
     private readonly MemoryReader _memReader;
+    private readonly PressureHistory _cpuPressure, _memoryPressure;
     private readonly DiskIoReader _diskReader;
     private readonly HwmonSensorReader _fanReader, _cpuTempReader, _gpuTempReader;
 
@@ -55,6 +56,8 @@ public sealed class HostMetricsSampler : BackgroundService
         _cpuReader = new CpuUsageReader(paths);
         _gpuReader = new GpuBusyReader(paths);
         _memReader = new MemoryReader(paths);
+        _cpuPressure = new(paths, _capacity, memory: false);
+        _memoryPressure = new(paths, _capacity, memory: true);
         _diskReader = new DiskIoReader(paths, time);
         _fanReader = HwmonSensorReader.Fan(paths, options.FanSensor, _log);
         _cpuTempReader = HwmonSensorReader.Temperature(paths, options.CpuTempSensor, isGpu: false, _log);
@@ -105,6 +108,9 @@ public sealed class HostMetricsSampler : BackgroundService
         _cpu.Track(_cpuReader.Sample());
         _gpu.Track(_gpuReader.Read());
 
+        _cpuPressure.Sample();
+        _memoryPressure.Sample();
+
         var mem = _memReader.Read();
         _ram.Track(mem?.RamUsedPercent);
         if (mem is { } m)
@@ -136,7 +142,7 @@ public sealed class HostMetricsSampler : BackgroundService
 
     private HostMetricsSnapshot BuildSnapshot(DateTimeOffset now)
     {
-        var list = new List<MetricSeries>(7);
+        var list = new List<MetricSeries>(9);
         if (_fan.Healthy)
         {
             // Autoscale upward with headroom; never below 1000 so an idle 0..300 RPM wiggle is not blown up to full height.
@@ -154,6 +160,8 @@ public sealed class HostMetricsSampler : BackgroundService
         if (_ram.Healthy)
             list.Add(new MetricSeries(HostMetricIds.Ram, "RAM", "%", _ram.ToArray(),
                 _swapTotalKb > 0 && _swap.Count > 0 ? _swap.ToArray() : null, "swap", 100, MetricKind.Spark, "/proc/meminfo"));
+        if (_cpuPressure.Snapshot() is { } cpu) list.Add(cpu);
+        if (_memoryPressure.Snapshot() is { } memory) list.Add(memory);
         if (_diskRead.Healthy)
         {
             double[] read = _diskRead.ToArray(), write = _diskWrite.ToArray();

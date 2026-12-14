@@ -8,9 +8,12 @@ public sealed record HostMetricsPaths(string ProcStat, string ProcMeminfo, strin
         new("/proc/stat", "/proc/meminfo", "/sys/class/drm", "/sys/class/hwmon")
         {
             IsLiveHost = true,
+            ProcPressure = "/proc/pressure",
             ProcDiskstats = "/proc/diskstats",
             SysBlockRoot = "/sys/block",
         };
+
+    public string? ProcPressure { get; init; }
 
     /// <summary><c>/proc/diskstats</c>, or null when this tree has none; the disk source is then unavailable.</summary>
     public string? ProcDiskstats { get; init; }

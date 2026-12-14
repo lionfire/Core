@@ -8,6 +8,8 @@ public static class HostMetricIds
     public const string CpuTemp = "cpu-temp";
     public const string GpuTemp = "gpu-temp";
     public const string Gpu = "gpu";
+    public const string CpuPressure = "cpu-pressure";
+    public const string MemoryPressure = "memory-pressure";
     public const string Ram = "ram";
     /// <summary>Physical-disk throughput in bytes per second: read is the primary line, write the secondary.</summary>
     public const string DiskIo = "disk-io";
@@ -48,6 +50,9 @@ public sealed record MetricSeries(
     MetricKind Kind = MetricKind.Spark,
     string? Source = null)
 {
+    /// <summary>Latest Linux PSI averages. History holds avg10 only.</summary>
+    public PressureReading? Pressure { get; init; }
+
     /// <summary>The hwmon sensor behind this series (fan and temperatures), else null.</summary>
     public HwmonSensor? Sensor { get; init; }
 
@@ -61,7 +66,7 @@ public sealed record MetricSeries(
 /// <summary>
 /// Immutable point-in-time copy of every available series, safe to hand to any thread or Blazor circuit. A source the
 /// host does not have, or one that has failed <see cref="HostMetricsSampler.MaxFailures"/> reads in a row, is simply
-/// absent. Collection order is fan, CPU, CPU temperature, GPU temperature, GPU, RAM, disk; display order is the UI's choice.
+/// absent. Collection order is fan, CPU, CPU temperature, GPU temperature, GPU, RAM, pressure, disk; display order is the UI's choice.
 /// </summary>
 public sealed record HostMetricsSnapshot(DateTimeOffset At, int Capacity, int IntervalSeconds, IReadOnlyList<MetricSeries> Series)
 {
