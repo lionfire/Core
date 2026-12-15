@@ -42,10 +42,29 @@
     <BaseOutputPath Condition=" '$(BaseOutputPath)' == '' ">$(MSBuildThisFileDirectory)..\bin\$(MSBuildProjectName)\</BaseOutputPath>-->
 
     <!--<BaseIntermediateOutputPath>$(BuildRoot)\obj\$(Configuration)\$(PlatformTarget)\$(MSBuildProjectName)\$(TargetFramework)\</BaseIntermediateOutputPath>-->
+  </PropertyGroup>
+
+  <!-- Centralized in-repo obj/bin, ONLY when the caller has not asked for the .NET
+       artifacts layout. When ArtifactsPath is set (the dotnet CLI's artifacts-path
+       option, or -p:ArtifactsPath=X; both are global properties that flow through
+       ProjectReference) the SDK places obj/, bin/ and the restore outputs
+       (project.assets.json) under that path, so builds with different artifacts
+       paths no longer share this checkout's obj/bin.
+
+       Why: consumers that reference these projects by absolute path may be built
+       concurrently by different OS users or containers, each with its own
+       ArtifactsPath. Overriding BaseIntermediateOutputPath unconditionally pinned
+       all of them to one obj/<Configuration>/<Platform>/<Project>/<pivot>/ folder.
+       A concurrent build with -p:ProduceReferenceAssembly=false then had
+       IncrementalClean delete the ref/ and refint/ assemblies another build had
+       just written (CS0006 in the other build), and a restore by one user rewrote
+       project.assets.json with a package folder the other user cannot read. -->
+  <PropertyGroup Condition=" '$(ArtifactsPath)' == '' and '$(UseArtifactsOutput)' != 'true' ">
     <BaseIntermediateOutputPath>$(BuildRoot)/obj/$(Configuration)/$(PlatformTarget)/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
-
-
     <BaseOutputPath>$(BuildRoot)/bin/$(Configuration)/$(PlatformTarget)/$(MSBuildProjectName)/</BaseOutputPath>
+  </PropertyGroup>
+
+  <PropertyGroup>
     <!--<BaseOutputPath>$(BuildRoot)\bin\$(Configuration)\$(PlatformTarget)\$(MSBuildProjectName)\$(TargetFramework)\</BaseOutputPath>-->
 		<!--<OutputPath>$(BaseOutputPath)</OutputPath>-->
 		<!--<MSBuildProjectExtensionsPath>$(BuildRoot)\obj-buildext\$(Configuration)\$(Platform)\$(MSBuildProjectName)\</MSBuildProjectExtensionsPath>-->
