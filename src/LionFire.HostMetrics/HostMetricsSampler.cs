@@ -34,7 +34,7 @@ public sealed class HostMetricsSampler : BackgroundService
 
     private readonly MetricHistory _cpu, _gpu, _ram, _swap, _fan, _cpuTemp, _gpuTemp, _diskRead, _diskWrite;
     private double _fanMax = 1;
-    private long _swapTotalKb;
+    private long _ramTotalKb, _swapTotalKb;
     private string? _diskSource;
 
     private volatile HostMetricsSnapshot _current = HostMetricsSnapshot.Empty;
@@ -115,6 +115,7 @@ public sealed class HostMetricsSampler : BackgroundService
         _ram.Track(mem?.RamUsedPercent);
         if (mem is { } m)
         {
+            _ramTotalKb = m.RamTotalKb;
             _swapTotalKb = m.SwapTotalKb;
             if (m.SwapUsedPercent is double s) _swap.Add(s);
         }
@@ -159,7 +160,10 @@ public sealed class HostMetricsSampler : BackgroundService
             list.Add(new MetricSeries(HostMetricIds.Gpu, "GPU", "%", _gpu.ToArray(), null, null, 100, MetricKind.Spark, "gpu_busy_percent"));
         if (_ram.Healthy)
             list.Add(new MetricSeries(HostMetricIds.Ram, "RAM", "%", _ram.ToArray(),
-                _swapTotalKb > 0 && _swap.Count > 0 ? _swap.ToArray() : null, "swap", 100, MetricKind.Spark, "/proc/meminfo"));
+                _swapTotalKb > 0 && _swap.Count > 0 ? _swap.ToArray() : null, "swap", 100, MetricKind.Spark, "/proc/meminfo")
+            {
+                Memory = new MemoryTotals(_ramTotalKb, _swapTotalKb),
+            });
         if (_cpuPressure.Snapshot() is { } cpu) list.Add(cpu);
         if (_memoryPressure.Snapshot() is { } memory) list.Add(memory);
         if (_diskRead.Healthy)

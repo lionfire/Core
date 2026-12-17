@@ -37,10 +37,12 @@ public sealed class HostMetricsSamplerTests : IDisposable
         Assert.Equal(60, ram.Current, 3);
         Assert.Equal(25, ram.SecondaryCurrent!.Value, 3);
         Assert.Equal("swap", ram.SecondaryLabel);
+        Assert.Equal(new MemoryTotals(1000, 200), ram.Memory);
 
         var s2 = _t.Sampler();
         _t.WriteMem(1000, 400, 0, 0); Tick(s2);
         Assert.Null(Get(s2, "ram")!.Secondary);
+        Assert.Equal(new MemoryTotals(1000, 0), Get(s2, "ram")!.Memory); // "no swap" is a known 0, not a missing value
     }
 
     [Fact]

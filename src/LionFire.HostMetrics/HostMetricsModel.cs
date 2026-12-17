@@ -56,12 +56,21 @@ public sealed record MetricSeries(
     /// <summary>The hwmon sensor behind this series (fan and temperatures), else null.</summary>
     public HwmonSensor? Sensor { get; init; }
 
+    /// <summary>The sizes behind the RAM series' percentages (RAM and swap totals), else null.</summary>
+    public MemoryTotals? Memory { get; init; }
+
     /// <summary>Newest value, or 0 for an empty series.</summary>
     public double Current => Primary.Count > 0 ? Primary[^1] : 0;
 
     /// <summary>Newest secondary value, or null when there is no secondary line.</summary>
     public double? SecondaryCurrent => Secondary is { Count: > 0 } s ? s[^1] : null;
 }
+
+/// <summary>
+/// Totals from the latest <c>/proc/meminfo</c> read, so a UI can turn the RAM series' percentages into sizes.
+/// <see cref="SwapTotalKb"/> is 0 when the host has no swap configured.
+/// </summary>
+public sealed record MemoryTotals(long RamTotalKb, long SwapTotalKb);
 
 /// <summary>
 /// Immutable point-in-time copy of every available series, safe to hand to any thread or Blazor circuit. A source the
