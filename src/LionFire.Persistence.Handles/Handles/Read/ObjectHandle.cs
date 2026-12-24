@@ -82,7 +82,8 @@ public class ObjectHandle<TValue> : ReadHandleBase<NamedReference<TValue>, TValu
         set
         {
             if (ReferenceEquals(value, ReadCacheValue)) return;
-            ThrowCannotSet();
+            if (HasValue) ThrowCannotSet();
+            InitValue(value); // Deserializing
         }
     }
     public bool HasStagedValue { get; set; }

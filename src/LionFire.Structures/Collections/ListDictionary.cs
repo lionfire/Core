@@ -265,6 +265,9 @@ keyed.Key);
         #endregion
 
         public bool Contains(TValue item) => KeyedItems.ContainsKey(item.Key) || UnkeyedItems.Contains(item);
-        public void CopyTo(TValue[] array, int arrayIndex) => throw new NotImplementedException();
+        public void CopyTo(TValue[] array, int arrayIndex)
+        {
+            foreach (TValue item in (IEnumerable)this) array[arrayIndex++] = item;
+        }
     }
 }

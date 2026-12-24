@@ -20,6 +20,8 @@ public static class IInstantiationImplementationExtensions
             pti.Parameters = (template as ITemplateParameters) ?? template.Parameters;
         }
 
+        ITemplateExtensions.AddChildren(result, template.Template, template);
+
         (result as ITemplateInstanceNotifyInstantiated)?.OnInstantiated(); // Has its template, parameters and children by now
 
         template.InitializationMethod?.Invoke(result);
