@@ -45,12 +45,22 @@ using Stride.Rendering;
 using Stride.Shaders.Compiler;
 using Stride.Streaming;
 using Stride.VirtualReality;
+using System.Diagnostics;
 using System.IO.IsolatedStorage;
 using System.Threading;
 using ILogger = Microsoft.Extensions.Logging.ILogger;
 using Stride.Engine.Processors;
 
 namespace LionFire.Stride_.Runtime;
+
+public static class StrideRuntimeMetrics
+{
+    public const string MeterName = "LionFire.Stride.Runtime";
+    private static readonly System.Diagnostics.Metrics.Meter meter = new(MeterName);
+
+    /// <summary>How long each update of a headless runtime (physics and the game's simulation) took.</summary>
+    public static readonly System.Diagnostics.Metrics.Histogram<double> TickDuration = meter.CreateHistogram<double>("tick.duration", "ms");
+}
 
 /// <remarks>
 /// Based on GameBase.cs
@@ -424,7 +434,9 @@ public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
                 return;
             }
 
+            var start = Stopwatch.GetTimestamp();
             RawTickProducer();
+            StrideRuntimeMetrics.TickDuration.Record(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         }
     }
 
