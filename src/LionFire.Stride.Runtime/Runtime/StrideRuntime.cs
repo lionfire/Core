@@ -856,7 +856,13 @@ public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
     }
     Task runTask;
 
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    /// <summary>Ends the loop for good. When this returns, no tick is running and none will follow.</summary>
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        if (gamePlatform != null) Exit(); // Otherwise it never ran.
+        lock (TickLock) { } // A tick may have been under way.
+        return Task.CompletedTask;
+    }
 
     #endregion
 }
