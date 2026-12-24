@@ -87,7 +87,7 @@ public class UltralightUIScriptDispatcher
 /// Sets up Ultralight to draws to Grid > Image "img"
 /// Override Start() and Update() and call the base methods
 /// </remarks>
-public class UltralightUIScript : SyncScript
+public class UltralightUIScript : SyncScript, ISceneOverlay
 {
     #region (Static)
 
@@ -354,6 +354,10 @@ public class UltralightUIScript : SyncScript
         }
     }
     private bool visible = true;
+
+    [DataMemberIgnore]
+    public bool IsPointerOverPage { get => Visible && isPointerOverPage; private set => isPointerOverPage = value; }
+    private bool isPointerOverPage;
 
     #endregion
 
@@ -868,6 +872,11 @@ public class UltralightUIScript : SyncScript
             texture.SetData(this.Game.GraphicsContext.CommandList, dataPointer);
             sprite.Texture = texture;
             imageElement.Source = sprite;
+
+            var x = (int)(Input.MousePosition.X * bitmap.Width);
+            var y = (int)(Input.MousePosition.Y * bitmap.Height);
+            IsPointerOverPage = x >= 0 && y >= 0 && x < bitmap.Width && y < bitmap.Height
+                && ((byte*)pixels)[y * bitmap.RowBytes + x * bitmap.Bpp + 3] != 0; // BGRA
 
             bitmap.UnlockPixels();
         }

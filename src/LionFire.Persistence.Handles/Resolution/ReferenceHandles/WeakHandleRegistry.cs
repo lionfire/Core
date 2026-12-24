@@ -86,8 +86,7 @@ public class WeakHandleRegistry : IHandleRegistry, IDisposable
         if (readHandles == null) return null;
 
         var key = (uri, typeof(TValue));
-        var value = readHandles[key];
-        return value != null ? (IReadHandle<TValue>)value : null;
+        return readHandles.TryGetValue(key, out var value) ? (IReadHandle<TValue>)value : null;
     }
 
     public IReadHandle<TValue> GetOrAddRead<TValue>(string uri, Func<string, IReadHandle<TValue>> factory)

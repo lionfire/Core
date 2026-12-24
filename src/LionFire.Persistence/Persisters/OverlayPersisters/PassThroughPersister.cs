@@ -82,7 +82,7 @@ namespace LionFire.Persistence.Persisters
 
         public Task<ITransferResult> Update<TValue>(IReferenceable<TReference> referencable, TValue value)
         => GetUnderlyingPersister(referencable.Reference).Update(TranslateReferenceForWrite(referencable.Reference), value);
-        public Task<ITransferResult> Upsert<TValue>(IReferenceable<TReference> referencable, TValue value)
+        public virtual Task<ITransferResult> Upsert<TValue>(IReferenceable<TReference> referencable, TValue value)
          => GetUnderlyingPersister(referencable.Reference).Upsert(TranslateReferenceForWrite(referencable.Reference), value);
     }
 }

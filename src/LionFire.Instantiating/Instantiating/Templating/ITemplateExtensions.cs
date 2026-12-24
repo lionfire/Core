@@ -33,6 +33,15 @@ namespace LionFire.Instantiating
         /// <exception cref="Exception"></exception>
         public static object Create(this ITemplate template, Type instanceType = null, bool inject = true, IServiceProvider serviceProvider = null)
         {
+            var instance = CreateWithoutNotifying(template, instanceType, inject, serviceProvider);
+            (instance as ITemplateInstanceNotifyInstantiated)?.OnInstantiated();
+            (instance as ITemplateInstanceNotifyCreated)?.OnCreated();
+            return instance;
+        }
+
+        /// <summary>For a caller that still has to give the instance its parameters or state, and notifies it afterwards.</summary>
+        internal static object CreateWithoutNotifying(ITemplate template, Type instanceType = null, bool inject = true, IServiceProvider serviceProvider = null)
+        {
             if (instanceType == null)
             {
                 var interfaceType = template.GetType().GetInterfaces().Where(t => t.Name == typeof(ITemplate).Name + "`1").FirstOrDefault();

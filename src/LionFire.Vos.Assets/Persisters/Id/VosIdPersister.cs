@@ -6,6 +6,9 @@ using System.Text;
 using System.Threading.Tasks;
 using LionFire.Persistence.Persisters.Vos;
 using LionFire.Assets;
+using LionFire.Data;
+using LionFire.Referencing.Ex;
+using LionFire.Persistence;
 using LionFire.Serialization;
 using LionFire.Data.Id;
 
@@ -55,6 +58,19 @@ namespace LionFire.Vos.Id.Persisters
             {
                 result = DefaultRoot.GetVob()[GetTypeKey(reference.Type)][reference.Path].Reference;
             }
+            return result;
+        }
+
+        /// <remarks>Everything that depends on the ambient context is read before the first await.</remarks>
+        public override async Task<ITransferResult> Upsert<TValue>(IReferenceable<IIdReference> referencable, TValue value)
+        {
+            var context = Vos.Assets.AssetWriteContext.Current;
+            var target = TranslateReferenceForWrite(referencable.Reference);
+            var persister = GetUnderlyingPersister(referencable.Reference);
+
+            if (await Vos.Assets.AssetWriteContext.ShouldSkipWrite<TValue>(context, persister, target).ConfigureAwait(false)) return TransferResult.NoopSuccess;
+            var result = await persister.Upsert(target, value).ConfigureAwait(false);
+            HandleRegistry2.ForgetMissingValue<TValue>(referencable.Reference.Url);
             return result;
         }
     }

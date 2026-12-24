@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -36,21 +37,18 @@ namespace LionFire.Vos
                 }
                 //if (rootContext == null) throw new UnreachableCodeException("rootContext == null");
 #endif
-                return ContextStack.Count > 0 ? ContextStack.Peek() : rootContext;
+                return s.IsEmpty ? rootContext : s.Peek();
             }
         }
 
-        private static AsyncLocal<Stack<VosContext>> contextStack = new AsyncLocal<Stack<VosContext>>();
-        private static Stack<VosContext> ContextStack
+        private static AsyncLocal<ImmutableStack<VosContext>> contextStack = new AsyncLocal<ImmutableStack<VosContext>>();
+        /// <remarks>
+        /// Immutable, so that tasks that were started from the same place, such as background saves, each have their own.
+        /// </remarks>
+        private static ImmutableStack<VosContext> ContextStack
         {
-            get
-            {
-                if (contextStack.Value == null)
-                {
-                    contextStack.Value = new Stack<VosContext>();
-                }
-                return contextStack.Value;
-            }
+            get => contextStack.Value ?? ImmutableStack<VosContext>.Empty;
+            set => contextStack.Value = value;
         }
                 
         /// <summary>
@@ -61,7 +59,7 @@ namespace LionFire.Vos
                           
         static VosContext()
         {
-            contextStack = new AsyncLocal<Stack<VosContext>>();
+            contextStack = new AsyncLocal<ImmutableStack<VosContext>>();
 
 #if AOT
 //			System.Collections.Generic.Dictionary<int, System.Collections.Generic.Stack<LionFire.Vos.VosContext>> d4 = null;
@@ -121,7 +119,7 @@ namespace LionFire.Vos
             Package = package;
             Store = location;
 
-            ContextStack.Push(this);
+            ContextStack = ContextStack.Push(this);
         }
 
 #if AOT
@@ -144,10 +142,10 @@ namespace LionFire.Vos
                 throw new InvalidOperationException("Disposing root context is not allowed.");
             }
 
-            var vosContext = ContextStack.Peek();
-            if (Object.ReferenceEquals(vosContext, this))
+            var stack = ContextStack;
+            if (!stack.IsEmpty && Object.ReferenceEquals(stack.Peek(), this))
             {
-                ContextStack.Pop();
+                ContextStack = stack.Pop();
             }
             else
             {

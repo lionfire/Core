@@ -24,6 +24,16 @@ public static class HandleRegistry2
     public static IWriteHandle<T> GetOrAddWrite<T>(string key, Func<string, IWriteHandle<T>> factory) 
         => HandleRegistry.GetOrAddWrite<T>(GetKeyWithType<T>(key), factory);
 
+    /// <summary>
+    /// Call after writing to a location. Shared read handles remember that nothing was there, so one that looked before the
+    /// write would go on returning no value.
+    /// </summary>
+    public static void ForgetMissingValue<T>(string url)
+    {
+        var handle = HandleRegistry.TryGetRead<T>(GetKeyWithType<T>(url));
+        if (handle?.HasValue == true && handle.ReadCacheValue == null) handle.DiscardValue();
+    }
+
     public static void AddOrUpdate<T>(string url, IReadHandle<T> handle)
         => HandleRegistry.AddOrUpdate<T>(url, handle);
 }

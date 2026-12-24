@@ -41,17 +41,34 @@ public class WeakDictionary<TKey, TValue> : IDictionary<TKey, TValue>
 
     public bool IsReadOnly => false;
 
+    /// <remarks>
+    /// An entry can outlive its value: the garbage collector clears the weak reference first, and the finalizer that removes
+    /// the entry runs later. Such an entry counts as missing.
+    /// </remarks>
     public TValue GetOrAdd(TKey key, Func<TKey, TValue> factory)
     {
-        var weakReference = concurrentInternalDictionary.GetOrAdd(key, k =>
+        TValue newValue = null;
+        while (true)
         {
-            var value = factory(k);
-            var finalizer = new Finalizer(key);
-            finalizer.ValueFinalized += k => Remove(k);
-            conditionalWeakTable.Add(value, finalizer);
-            return new WeakReference(value);
-        });
-        return (TValue)weakReference.Target;
+            if (concurrentInternalDictionary.TryGetValue(key, out var existing) && existing.Target is TValue value) return value;
+
+            newValue ??= factory(key);
+            if (TrySet(key, newValue, existing)) return newValue;
+        }
+    }
+
+    /// <summary>Stores a value unless another thread got there first.</summary>
+    /// <param name="collected">The entry to replace, whose value is gone, or null if there was no entry.</param>
+    private bool TrySet(TKey key, TValue value, WeakReference collected)
+    {
+        var weakReference = new WeakReference(value);
+        if (collected == null ? !concurrentInternalDictionary.TryAdd(key, weakReference) : !concurrentInternalDictionary.TryUpdate(key, weakReference, collected)) return false;
+
+        // Removes only its own entry: by the time it runs, the key may have a new value.
+        var finalizer = new Finalizer(key);
+        finalizer.ValueFinalized += k => ((ICollection<KeyValuePair<TKey, WeakReference>>)concurrentInternalDictionary).Remove(new(k, weakReference));
+        conditionalWeakTable.Add(value, finalizer);
+        return true;
     }
 
     public void Add(TKey key, TValue value)
@@ -60,14 +77,8 @@ public class WeakDictionary<TKey, TValue> : IDictionary<TKey, TValue>
     }
     public bool TryAdd(TKey key, TValue value)
     {
-        if (concurrentInternalDictionary.TryAdd(key, new WeakReference(value)))
-        {
-            var finalizer = new Finalizer(key);
-            finalizer.ValueFinalized += k => Remove(k);
-            conditionalWeakTable.Add(value, finalizer);
-            return true;
-        }
-        return false;
+        concurrentInternalDictionary.TryGetValue(key, out var existing);
+        return existing?.Target == null && TrySet(key, value, existing);
     }
 
     public void Add(KeyValuePair<TKey, TValue> item) => Add(item.Key, item.Value);
@@ -76,7 +87,7 @@ public class WeakDictionary<TKey, TValue> : IDictionary<TKey, TValue>
 
     public bool Contains(KeyValuePair<TKey, TValue> item)
     {
-        return this.internalDictionary.TryGetValue(item.Key, out var valueReference) && valueReference.Target.Equals(item.Value);
+        return this.internalDictionary.TryGetValue(item.Key, out var valueReference) && Equals(valueReference.Target, item.Value);
     }
 
     public bool ContainsKey(TKey key) => this.internalDictionary.ContainsKey(key);
@@ -94,15 +105,15 @@ public class WeakDictionary<TKey, TValue> : IDictionary<TKey, TValue>
     public bool Remove(KeyValuePair<TKey, TValue> item)
     {
         return this.internalDictionary.TryGetValue(item.Key, out var valueReference)
-            && valueReference.Target.Equals(item.Value)
+            && Equals(valueReference.Target, item.Value)
             && this.internalDictionary.Remove(item.Key);
     }
 
     public bool TryGetValue(TKey key, out TValue value)
     {
-        if (this.internalDictionary.TryGetValue(key, out var valueReference))
+        if (this.internalDictionary.TryGetValue(key, out var valueReference) && valueReference.Target is TValue target)
         {
-            value = (TValue)valueReference.Target;
+            value = target;
             return true;
         }
 
