@@ -20,6 +20,13 @@ public static class StrideServerConfig
     public static readonly TimeSpan PhysicsFixedTimeStep = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / PhysicsSimulationRate);
 }
 
+/// <summary>
+/// A context without a window. Stride's own contexts all create one, which fails on a machine without a display.
+/// </summary>
+public sealed class HeadlessGameContext : GameContext
+{
+}
+
 public class StrideRuntimeServer : StrideRuntime<HeadlessSceneSystem>, IGameSettingsService
 {
 
@@ -38,6 +45,7 @@ public class StrideRuntimeServer : StrideRuntime<HeadlessSceneSystem>, IGameSett
         ContentFilter = ContentManagerLoaderSettings.NewContentFilterByType()
     };
 
+    protected override GameContext CreateGameContext() => new HeadlessGameContext();
     protected override IGamePlatformEx CreateGamePlatform() => ActivatorUtilities.CreateInstance<ServerGamePlatform>(ServiceProvider);
 
     public GameSettings Settings { get; set; } = new();

@@ -369,7 +369,7 @@ public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
             }
         }
 
-        Context = context ??= GameContextFactory.NewGameContext(AppContextType);
+        Context = context ??= CreateGameContext();
         PrepareContext();
         if (GraphicsDeviceManager != null)
         {
@@ -378,7 +378,7 @@ public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
         gamePlatform = CreateGamePlatform();
     }
 
-   
+    protected virtual GameContext CreateGameContext() => GameContextFactory.NewGameContext(AppContextType);
 
     private object TickLock = new();
 
