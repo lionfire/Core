@@ -10,6 +10,8 @@ public static class IInstantiationImplementationExtensions
 
     public static object Create(this IInstantiation template, Type? instanceType = null) // RENAME Instantiate
     {
+        (template as INotifyInstantiating)?.OnInstantiating(); // May choose the template
+
         if (template.Template == null) throw new ArgumentNullException($"Missing template.  Reference: {template.RTemplate?.Reference?.ToString() ?? "null"}");
         var result = template.Template.Create(instanceType);
 

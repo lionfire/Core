@@ -14,6 +14,8 @@ namespace LionFire.Assets
 
         public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
         {
+            if (reader.TokenType == JsonToken.Null) return null; // Not a handle that has no key
+
             var result = (IKeyable<string>)existingValue;
 #if DEBUG
             if (result != null && result.Key != reader.Value as string)

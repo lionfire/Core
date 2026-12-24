@@ -317,11 +317,11 @@ namespace LionFire.Collections
             }
         }
 
-        int ICollection<KeyValuePair<TKey, TValue>>.Count => throw new NotImplementedException();
+        int ICollection<KeyValuePair<TKey, TValue>>.Count => Count;
 
-        bool ICollection<KeyValuePair<TKey, TValue>>.IsReadOnly => throw new NotImplementedException();
+        bool ICollection<KeyValuePair<TKey, TValue>>.IsReadOnly => IsReadOnly;
 
-        TValue System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>.this[TKey key] => throw new NotImplementedException();
+        TValue System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>.this[TKey key] => this[key];
 
         public bool Remove(KeyValuePair<TKey, TValue> item)
         {
@@ -433,21 +433,21 @@ namespace LionFire.Collections
         }
 
         INotifyingDictionary<FilterKey, FilterValue> INotifyingDictionary<TKey, TValue>.Filter<FilterKey, FilterValue>() => throw new NotImplementedException();
-        void IDictionary<TKey, TValue>.Add(TKey key, TValue value) => throw new NotImplementedException();
-        bool IDictionary<TKey, TValue>.ContainsKey(TKey key) => throw new NotImplementedException();
-        bool IDictionary<TKey, TValue>.Remove(TKey key) => throw new NotImplementedException();
-        bool IDictionary<TKey, TValue>.TryGetValue(TKey key, out TValue value) => throw new NotImplementedException();
-        void ICollection<KeyValuePair<TKey, TValue>>.Add(KeyValuePair<TKey, TValue> item) => throw new NotImplementedException();
-        void ICollection<KeyValuePair<TKey, TValue>>.Clear() => throw new NotImplementedException();
-        bool ICollection<KeyValuePair<TKey, TValue>>.Contains(KeyValuePair<TKey, TValue> item) => throw new NotImplementedException();
-        void ICollection<KeyValuePair<TKey, TValue>>.CopyTo(KeyValuePair<TKey, TValue>[] array, int arrayIndex) => throw new NotImplementedException();
-        bool ICollection<KeyValuePair<TKey, TValue>>.Remove(KeyValuePair<TKey, TValue> item) => throw new NotImplementedException();
-        bool System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>.ContainsKey(TKey key) => throw new NotImplementedException();
-        bool System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>.TryGetValue(TKey key, out TValue value) => throw new NotImplementedException();
-        IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator() => throw new NotImplementedException();
-        void ICollection<TValue>.Add(TValue item) => throw new NotImplementedException();
-        void ICollection<TValue>.Clear() => throw new NotImplementedException();
-        bool ICollection<TValue>.Remove(TValue item) => throw new NotImplementedException();
+        void IDictionary<TKey, TValue>.Add(TKey key, TValue value) => Add(key, value);
+        bool IDictionary<TKey, TValue>.ContainsKey(TKey key) => ContainsKey(key);
+        bool IDictionary<TKey, TValue>.Remove(TKey key) => Remove(key);
+        bool IDictionary<TKey, TValue>.TryGetValue(TKey key, out TValue value) => TryGetValue(key, out value);
+        void ICollection<KeyValuePair<TKey, TValue>>.Add(KeyValuePair<TKey, TValue> item) => Add(item);
+        void ICollection<KeyValuePair<TKey, TValue>>.Clear() => Clear();
+        bool ICollection<KeyValuePair<TKey, TValue>>.Contains(KeyValuePair<TKey, TValue> item) => Contains(item);
+        void ICollection<KeyValuePair<TKey, TValue>>.CopyTo(KeyValuePair<TKey, TValue>[] array, int arrayIndex) => CopyTo(array, arrayIndex);
+        bool ICollection<KeyValuePair<TKey, TValue>>.Remove(KeyValuePair<TKey, TValue> item) => Contains(item) && Remove(item.Key);
+        bool System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>.ContainsKey(TKey key) => ContainsKey(key);
+        bool System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>.TryGetValue(TKey key, out TValue value) => TryGetValue(key, out value);
+        IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator() => GetEnumerator();
+        void ICollection<TValue>.Add(TValue item) => Add(item);
+        void ICollection<TValue>.Clear() => Clear();
+        bool ICollection<TValue>.Remove(TValue item) => Remove(item);
     }
 
 #if !AOT

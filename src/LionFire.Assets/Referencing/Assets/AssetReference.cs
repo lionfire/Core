@@ -2,6 +2,7 @@
 using LionFire.Ontology;
 using LionFire.Referencing;
 using LionFire.Structures;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -65,6 +66,7 @@ public class AssetReference<TValue> : ReferenceBase<AssetReference<TValue>>, IAs
     /// </summary>
     [SetOnce]
     [Assignment(AssignmentMode.Ignore)]
+    [JsonProperty] // Lets deserialization use the protected setter
     public override string Path
     {
         get => path;
