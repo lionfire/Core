@@ -74,6 +74,36 @@ public class StrideGameService : IHostedService
     public Task Finished => finished.Task;
     private readonly TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    #region Game thread
+
+    /// <summary>
+    /// Raised once per frame on the game thread, where it's safe to touch the scene.
+    /// </summary>
+    public event Action? Frame;
+
+    private readonly ConcurrentQueue<Action> frameActions = new();
+
+    /// <summary>
+    /// Runs <paramref name="action"/> on the game thread at the next frame. Callable from any thread; actions queued
+    /// before the game starts run once it does.
+    /// </summary>
+    public Task InvokeAsync(Action action)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        frameActions.Enqueue(() =>
+        {
+            try { action(); completion.TrySetResult(); }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Exception in action invoked on the game thread.");
+                completion.TrySetException(ex);
+            }
+        });
+        return completion.Task;
+    }
+
+    #endregion
+
     #region Derived
 
     public Simulation Simulation => game.Simulation(); // game.SceneSystem.SceneInstance.GetProcessor<PhysicsProcessor>()?.Simulation;
@@ -104,6 +134,7 @@ public class StrideGameService : IHostedService
                 game.ConsoleLogMode = ConsoleLogMode.Always;
                 game.WindowCreated += Game_WindowCreated;
                 game.Script.AddTask(SignalReadyWhenSceneLoaded);
+                game.Script.AddTask(PumpFrames);
                 game.Run();
             }
         }
@@ -125,6 +156,22 @@ public class StrideGameService : IHostedService
         while (game.SceneSystem.SceneInstance == null) { await game.Script.NextFrame(); }
         Logger.LogInformation("Stride Game ready: scene loaded.");
         ready.TrySetResult(game);
+    }
+
+    private async Task PumpFrames()
+    {
+        while (true)
+        {
+            // An exception escaping a script stops the whole game, so contain each callback.
+            while (frameActions.TryDequeue(out var action)) { action(); }
+
+            foreach (var handler in Frame?.GetInvocationList() ?? [])
+            {
+                try { ((Action)handler)(); }
+                catch (Exception ex) { Logger.LogError(ex, "Exception in per-frame handler {Handler}.", handler.Method.Name); }
+            }
+            await game.Script.NextFrame();
+        }
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)

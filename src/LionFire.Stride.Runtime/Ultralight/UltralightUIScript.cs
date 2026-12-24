@@ -483,9 +483,10 @@ public class UltralightUIScript : SyncScript
         Logger.LogTrace($"TouchDown {e.ScreenPosition} ({(int)(e.ScreenPosition.X * width)},{(int)(e.ScreenPosition.Y * height)}) {(Input.Mouse.DownButtons.Any() ? Input.Mouse.DownButtons.Select(m => m.ToString()).Aggregate((x, y) => $"{x},{y}") : "")}");
 #endif
 
-        pendingInputEvents.TouchEvents.Enqueue(e);
-#if ULSharp
-        //new ULMouseEvent(ULMouseEventType.MouseDown, (int)(e.ScreenPosition.X * width), (int)(e.ScreenPosition.Y * height), ULMouseButton.Left));
+#if ULNet
+        // The page needs the pointer over the target before the press.
+        EnqueueMouse(ULMouseEventType.MouseMoved, e.ScreenPosition, ULMouseEventButton.None);
+        EnqueueMouse(ULMouseEventType.MouseDown, e.ScreenPosition, ULMouseEventButton.Left);
 #endif
         e.Handled = false;
     }
@@ -499,9 +500,41 @@ public class UltralightUIScript : SyncScript
 #if ULSharp
         pendingInputEvents.MouseEvents.Enqueue(new ULMouseEvent(ULMouseEventType.MouseUp, (int)(e.ScreenPosition.X * width), (int)(e.ScreenPosition.Y * height), ULMouseButton.Left));
 #else
-        pendingInputEvents.TouchEvents.Enqueue(e);
+        EnqueueMouse(ULMouseEventType.MouseUp, e.ScreenPosition, ULMouseEventButton.Left);
 #endif
     }
+
+#if ULNet
+    private void EnqueueMouse(ULMouseEventType type, Stride.Core.Mathematics.Vector2 screenPosition, ULMouseEventButton button)
+        => pendingInputEvents.MouseEvents.Enqueue(new ULMouseEvent
+        {
+            Type = type,
+            X = (int)(screenPosition.X * width),
+            Y = (int)(screenPosition.Y * height),
+            Button = button,
+        });
+
+    private Stride.Core.Mathematics.Vector2 lastMousePosition;
+
+    /// <summary>Forwards hovering and the wheel, which Stride UI's touch events don't cover.</summary>
+    private void ForwardMouse()
+    {
+        if (!Visible || !Input.HasMouse) return;
+
+        var position = Input.MousePosition;
+        if (position != lastMousePosition)
+        {
+            lastMousePosition = position;
+            var button = Input.IsMouseButtonDown(Stride.Input.MouseButton.Left) ? ULMouseEventButton.Left : ULMouseEventButton.None;
+            EnqueueMouse(ULMouseEventType.MouseMoved, position, button);
+        }
+        if (Input.MouseWheelDelta != 0)
+        {
+            pendingInputEvents.ScrollEvents.Enqueue(new ULScrollEvent { Type = ULScrollEventType.ByPixel, DeltaY = (int)(Input.MouseWheelDelta * WheelPixels) });
+        }
+    }
+    private const float WheelPixels = 60;
+#endif
 
     #endregion
 
@@ -771,6 +804,9 @@ public class UltralightUIScript : SyncScript
 
         if (!JavascriptTestComplete) { DoJavascriptTest(); }
 
+#if ULNet
+        ForwardMouse();
+#endif
         FireInputs(pendingInputEvents);
 
         if (RefreshBrowserKey.HasValue && Input.PressedKeys.Contains(RefreshBrowserKey.Value))
@@ -868,7 +904,6 @@ public class UltralightUIScript : SyncScript
 
     public class ComponentUI
     {
-        public ConcurrentQueue<TouchEventArgs> TouchEvents { get; set; } = new ConcurrentQueue<TouchEventArgs>();
         public ConcurrentQueue<ULMouseEvent> MouseEvents { get; set; } = new ConcurrentQueue<ULMouseEvent>();
         public ConcurrentQueue<ULKeyEvent> KeyboardEvents { get; set; } = new ConcurrentQueue<ULKeyEvent>();
         public ConcurrentQueue<ULScrollEvent> ScrollEvents { get; set; } = new ConcurrentQueue<ULScrollEvent>();

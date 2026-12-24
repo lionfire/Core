@@ -66,7 +66,8 @@ namespace LionFire.Serialization.Json.Newtonsoft
 
             if (typeof(IEnumerable).IsAssignableFrom(property.PropertyType) || property.PropertyType.GetProperty("Count") != null)
             {
-                property.ShouldSerialize = o => !IsEmptyOrNullCollection(property, o);
+                var declaredRule = property.ShouldSerialize; // From the type's own ShouldSerialize*() method
+                property.ShouldSerialize = o => declaredRule?.Invoke(o) != false && !IsEmptyOrNullCollection(property, o);
             }
 
             if (IsRenamed(property.DeclaringType, property.PropertyName, out var newJsonPropertyName))
@@ -116,6 +117,11 @@ namespace LionFire.Serialization.Json.Newtonsoft
 
             if (value == null) return true;
             if (value is ICollection c) return c.Count == 0;
+
+            // An enumerable serialized as an object ([JsonObject]) has data beyond its items: an instantiation enumerates
+            // its children, and having none doesn't make it empty.
+            if (value is IEnumerable && ResolveContract(value.GetType()) is JsonObjectContract) return false;
+
             if (value is IEnumerable e) return !e.Any();
 
 

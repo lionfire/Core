@@ -18,8 +18,10 @@ public static class IInstantiationImplementationExtensions
             pti.Parameters = (template as ITemplateParameters) ?? template.Parameters;
         }
 
-        // REVIEW - Where did this code go?  //throw new NotImplementedException("Does this implementation exist somewhere?");  
         template.InitializationMethod?.Invoke(result);
+
+        // After InitializationMethod, which may give the instance what it needs to accept state.
+        if (template.State is { } state && result is IStateful stateful) { stateful.State = state; }
 
         return result;
     }
