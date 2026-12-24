@@ -142,6 +142,10 @@ public class StrideGameService : IHostedService
         {
             Logger.LogError(ex, "Stride Game failed.");
             ready.TrySetException(ex);
+
+            // Without its game the app has no window: don't leave it running where nobody can see it.
+            Environment.ExitCode = 1;
+            HostApplicationLifetime.StopApplication();
         }
         finally
         {
