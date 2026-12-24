@@ -75,6 +75,9 @@ namespace LionFire.Serialization.Json.Newtonsoft
                 property.PropertyName = newJsonPropertyName;
             }
 
+            // A set-only property (a shorthand that sets others) is never written, so missing says nothing: don't "populate" it with its default.
+            if (!property.Readable) property.DefaultValueHandling = DefaultValueHandling.Include;
+
             return property;
         }
 

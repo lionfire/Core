@@ -54,6 +54,8 @@ public abstract class GetterWithEvents<TKey, TValue>
     }
 
     // REVIEW: should this be TValue?  Should TValue have constraint of : default?
+    /// <remarks>Not serialized: an ObjectHandle saves its StagedValue, and a second copy of it was read into the same object, which doubled its lists.</remarks>
+    [System.Runtime.Serialization.IgnoreDataMember]
     public TValue? ReadCacheValue
     {
         get => protectedValue;

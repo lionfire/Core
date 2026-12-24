@@ -116,6 +116,17 @@ namespace LionFire.Vos.Assets.Persisters
             return result;
         }
 
+        /// <remarks>An asset doesn't save its own reference, so it's told here which one it was loaded from.</remarks>
+        public override async Task<IGetResult<TValue>> Retrieve<TValue>(IReferenceable<IAssetReference> referencable, RetrieveOptions? options = null)
+        {
+            var result = await base.Retrieve<TValue>(referencable, options).ConfigureAwait(false);
+            if (result.HasValue && result.Value is INotifyReferenceDeserialized<AssetReference<TValue>> asset && result.Value is IReferenceable { Reference: null })
+            {
+                asset.OnDeserialized(referencable.Reference as AssetReference<TValue> ?? new AssetReference<TValue>(referencable.Reference.Path, referencable.Reference.Channel));
+            }
+            return result;
+        }
+
         /// <remarks>Everything that depends on the ambient context is read before the first await.</remarks>
         public override async Task<ITransferResult> Upsert<TValue>(IReferenceable<IAssetReference> referencable, TValue value)
         {
