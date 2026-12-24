@@ -39,7 +39,14 @@ namespace LionFire.MultiTyping.Overlaying
 
         #endregion
 
-        MultiTyped DefaultLayerOrCreate => defaultLayer ??= new MultiTyped();
+        MultiTyped DefaultLayerOrCreate
+        {
+            get
+            {
+                if (DefaultLayer == null) DefaultLayer = new MultiTyped(); // Through the property, which puts it in the stack.
+                return DefaultLayer;
+            }
+        }
 
         public MultiTyped DefaultLayer
         {
