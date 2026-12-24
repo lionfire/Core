@@ -124,7 +124,7 @@ public static class PlatformKeyConversion
             Keys.NumPad6 => 0x66,
             Keys.NumPad7 => 0x67,
             Keys.NumPad8 => 0x68,
-            Keys.NumPad9 => 0x68,
+            Keys.NumPad9 => 0x69,
             Keys.Multiply => 0x6A,
             Keys.Add => 0x6B,
             Keys.Separator => 0x6C,

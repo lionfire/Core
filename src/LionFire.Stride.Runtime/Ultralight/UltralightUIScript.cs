@@ -141,6 +141,20 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
     /// </summary>
     public static Func<string?>? StartUrlResolver { get; set; }
 
+    /// <summary>
+    /// How many screen pixels a CSS pixel takes. Null: 1 up to a window height of <see cref="AutomaticScaleHeight"/>, growing with
+    /// the window from there, so that the page keeps its size relative to a big screen. Can be changed at any time.
+    /// </summary>
+    public static double? PageScale { get; set; }
+
+    public const double AutomaticScaleHeight = 800;
+
+    /// <summary>
+    /// Optional: tells from the page's address whether the page wants the keyboard for itself (a menu, as opposed to a
+    /// HUD over a running game). A focused text field always does.
+    /// </summary>
+    public static Func<string, bool>? PageTakesKeyboard { get; set; }
+
     #endregion
 
     #region Dependencies
@@ -359,6 +373,11 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
     public bool IsPointerOverPage { get => Visible && isPointerOverPage; private set => isPointerOverPage = value; }
     private bool isPointerOverPage;
 
+    [DataMemberIgnore]
+    public bool HasKeyboard => Visible && renderer != null && View != null && (hasTextFocus || isKeyboardPage);
+    private bool isKeyboardPage;
+    private bool hasTextFocus;
+
     #endregion
 
     ComponentUI pendingInputEvents = new ComponentUI();
@@ -544,117 +563,53 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
 
     #region Keyboard
 
-    private void OnKeysPressed()
+#if ULNet
+    /// <summary>
+    /// Forwards the frame's keys: the key itself, for shortcuts and moving the focus, and, while a text field has the focus,
+    /// the text the player's keyboard layout makes of it.
+    /// </summary>
+    private void ForwardKeyboard()
     {
+        if (!Visible || !Input.HasKeyboard) return;
 
-        foreach (var key in Input.PressedKeys)
+        var textFocus = View.HasInputFocus;
+        if (textFocus != hasTextFocus)
         {
-            if (!ShouldPassToBrowser(key)) continue;
+            hasTextFocus = textFocus;
+            if (textFocus) Input.TextInput?.EnabledTextInput();
+            else Input.TextInput?.DisableTextInput();
+        }
 
-            // DEPRECATE the char approach, if virtual key-code works
-
-            string keyString = null;
-            switch (key)
+        foreach (var inputEvent in Input.Events)
+        {
+            switch (inputEvent)
             {
-                case Keys.D0:
-                case Keys.D1:
-                case Keys.D2:
-                case Keys.D3:
-                case Keys.D4:
-                case Keys.D5:
-                case Keys.D6:
-                case Keys.D7:
-                case Keys.D8:
-                case Keys.D9:
-                    keyString = key.ToString()[1].ToString();
-                    break;
-
-                case Keys.A:
-                case Keys.B:
-                case Keys.C:
-                case Keys.D:
-                case Keys.E:
-                case Keys.F:
-                case Keys.G:
-                case Keys.H:
-                case Keys.I:
-                case Keys.J:
-                case Keys.K:
-                case Keys.L:
-                case Keys.M:
-                case Keys.N:
-                case Keys.O:
-                case Keys.P:
-                case Keys.Q:
-                case Keys.R:
-                case Keys.S:
-                case Keys.T:
-                case Keys.U:
-                case Keys.V:
-                case Keys.W:
-                case Keys.X:
-                case Keys.Y:
-                case Keys.Z:
-                    keyString = key.ToString().ToLowerInvariant();
-                    break;
-                default:
-                    break;
-            }
-
-            if (keyString != null)
-            {
-                unsafe
-                {
-#if TRACE_Keyboard
-                    Logger.LogTrace($"Key pressed: {key}");
-#endif
-
-                    pendingInputEvents.KeyboardEvents.Enqueue(
-#if ULNet
-                        ULKeyEvent.Create(ULKeyEventType.Char, 0, 0, 0, keyString, keyString, false, false, false)
-#else
-                        new ULKeyEvent(ULKeyEventType.Char, 0, 0, 0, ImpromptuString.Create(keyString), ImpromptuString.Create(keyString), false, false, false));
-#endif
-                    );
-                }
-                continue;
-            }
-
-            int nativeCode = key.ToWindowsVirtualKeyCode(); // TODO: Other platforms
-
-            if (nativeCode != 0)
-            {
-#if ULNet
-                Logger.LogWarning($"'{key}' Key pressed.  (code: {nativeCode}) - TODO");
-#elif ULSharp
-                unsafe
-                {
-#if TRACE_Keyboard
-                    Logger.LogTrace($"'{key}' Key pressed.  (code: {nativeCode})");
-#endif
-                    // TODO from Ultralight docs:
-
-                    // You'll need to generate a key identifier from the virtual key code
-                    // when synthesizing events. This function is provided in KeyEvent.h
-                    //GetKeyIdentifierFromVirtualKeyCode(evt.virtual_key_code, evt.key_identifier);
-
-                    //In addition to key presses / key releases, you'll need to pass in the actual text generated. (For example, pressing the A key should generate the character 'a').
-                    //KeyEvent evt;
-                    //evt.type = KeyEvent::kType_Char;
-                    //evt.text = "a";
-                    //evt.unmodified_text = "a"; // If not available, set to same as evt.text
-
-                    var empty = ImpromptuString.Create("");
-                    pendingInputEvents.KeyboardEvents.Enqueue(new KeyEvent(ImpromptuNinjas.UltralightSharp.Enums.KeyEventType.RawKeyDown, 0, nativeCode, 0, ImpromptuString.Create(""), empty, false, false, false));
-                }
-#endif
-            }
-            else
-            {
-                Logger.LogWarning($"Ignoring key because native key code is unknown: {key}");
+                case Stride.Input.KeyEvent key when ShouldPassToBrowser(key.Key): ForwardKey(key); break;
+                case Stride.Input.TextInputEvent { Type: Stride.Input.TextInputEventType.Input, Text.Length: > 0 } text when textFocus: EnqueueCharacters(text.Text); break;
             }
         }
     }
+
+    private void ForwardKey(Stride.Input.KeyEvent key)
+    {
+        var code = key.Key.ToWindowsVirtualKeyCode();
+        if (code == 0) return;
+
+        ULKeyEventModifiers modifiers = 0;
+        if (Input.IsKeyDown(Keys.LeftShift) || Input.IsKeyDown(Keys.RightShift)) modifiers |= ULKeyEventModifiers.ShiftKey;
+        if (Input.IsKeyDown(Keys.LeftCtrl) || Input.IsKeyDown(Keys.RightCtrl)) modifiers |= ULKeyEventModifiers.CtrlKey;
+        if (Input.IsKeyDown(Keys.LeftAlt) || Input.IsKeyDown(Keys.RightAlt)) modifiers |= ULKeyEventModifiers.AltKey;
+
+        pendingInputEvents.KeyboardEvents.Enqueue(ULKeyEvent.Create(key.IsDown ? ULKeyEventType.RawKeyDown : ULKeyEventType.KeyUp,
+            modifiers, code, 0, "", "", isKeypad: false, isAutoRepeat: key.RepeatCount > 0, isSystemKey: false));
+
+        // Enter presses the focused button, or starts a new line, through its character; no text event comes with it.
+        if (key.IsDown && key.Key == Keys.Enter) EnqueueCharacters("\r");
+    }
+
+    private void EnqueueCharacters(string text)
+        => pendingInputEvents.KeyboardEvents.Enqueue(ULKeyEvent.Create(ULKeyEventType.Char, 0, 0, 0, text, text, false, false, false));
+#endif
 
     #endregion
 
@@ -697,12 +652,10 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
 
         #endregion
 
-        width = (uint)uiComponent.Resolution.X;
-        height = (uint)uiComponent.Resolution.Y;
-
         #region Ultralight setup
 
-        texture = Texture.New2D(this.GraphicsDevice, (int)width, (int)height, Stride.Graphics.PixelFormat.B8G8R8A8_UNorm_SRgb, TextureFlags.ShaderResource | TextureFlags.RenderTarget);
+        (width, height, scale) = GetPageSize();
+        CreateTexture();
         sprite = new SpriteFromTexture();
 
         if (renderer == null)
@@ -730,7 +683,7 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
             //FontFamilyStandard = 
             //IsAccelerated = true,
             IsTransparent = true,
-            //InitialDeviceScale = 1,
+            InitialDeviceScale = scale,
             InitialFocus = true,
             //UserAgent = "Valor",
         };
@@ -750,6 +703,10 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
         }, default);
 #elif ULNet
         View.OnFinishLoading += View_OnFinishLoading;
+        View.OnAddConsoleMessage += (source, level, message, line, column, sourceId) => Logger.Log(
+            level switch { ULMessageLevel.Error => LogLevel.Error, ULMessageLevel.Warning => LogLevel.Warning, _ => LogLevel.Information },
+            "[page] {Message} ({Source}:{Line}:{Column})", message, sourceId, line, column);
+        View.OnChangeURL += url => isKeyboardPage = PageTakesKeyboard?.Invoke(url) == true;
 #endif
 
         #endregion
@@ -791,6 +748,41 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
     }
 #endif
 
+    #region Size
+
+    private double scale = 1;
+
+    private (uint width, uint height, double scale) GetPageSize()
+    {
+        var target = GraphicsDevice.Presenter?.BackBuffer;
+        var size = target != null ? new Size(target.Width, target.Height) : new Size((int)UIComponent.Resolution.X, (int)UIComponent.Resolution.Y);
+        return ((uint)Math.Max(1, size.Width), (uint)Math.Max(1, size.Height), PageScale ?? Math.Max(1, Math.Round(size.Height / AutomaticScaleHeight, 2)));
+    }
+
+    /// <summary>One pixel of the page per pixel of the window.</summary>
+    private void CreateTexture()
+    {
+        texture?.Dispose();
+        texture = Texture.New2D(this.GraphicsDevice, (int)width, (int)height, Stride.Graphics.PixelFormat.B8G8R8A8_UNorm_SRgb, TextureFlags.ShaderResource | TextureFlags.RenderTarget);
+        UIComponent.Resolution = new Stride.Core.Mathematics.Vector3(width, height, UIComponent.Resolution.Z);
+        isTextureStale = true;
+    }
+    private bool isTextureStale;
+
+    private void FollowWindowSize()
+    {
+        var size = GetPageSize();
+        if (size == (width, height, scale)) return;
+
+        (width, height, scale) = size;
+        View.DeviceScale = scale;
+        View.Resize(width, height);
+        CreateTexture();
+        Logger.LogInformation("Page resized to {Width}x{Height}, scale {Scale}.", width, height, scale);
+    }
+
+    #endregion
+
     bool IsInspectorServerStarted = false;
 
     public override void Update()
@@ -809,7 +801,9 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
         if (!JavascriptTestComplete) { DoJavascriptTest(); }
 
 #if ULNet
+        FollowWindowSize();
         ForwardMouse();
+        ForwardKeyboard();
 #endif
         FireInputs(pendingInputEvents);
 
@@ -837,7 +831,7 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
             {
                 var psi = new ProcessStartInfo
                 {
-                    FileName = StartUrl,
+                    FileName = StartUrlResolver?.Invoke() ?? StartUrl,
                     UseShellExecute = true
                 };
                 Process.Start(psi);
@@ -851,8 +845,6 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
                 Logger.LogError(other.Message);
             }
         }
-
-        if (Input.HasPressedKeys) { OnKeysPressed(); }
 
         renderer.Update();
         renderer.Render();
@@ -868,8 +860,14 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
         {
             var pixels = bitmap.LockPixels();
 
-            DataPointer dataPointer = new DataPointer((IntPtr)pixels, (int)bitmap.Height * (int)bitmap.Width * (int)bitmap.Bpp);
-            texture.SetData(this.Game.GraphicsContext.CommandList, dataPointer);
+            // Uploading the whole page takes a while on a big screen, and most frames change nothing.
+            if (isTextureStale || !surface.Value.DirtyBounds.IsEmpty)
+            {
+                isTextureStale = false;
+                DataPointer dataPointer = new DataPointer((IntPtr)pixels, (int)bitmap.Height * (int)bitmap.Width * (int)bitmap.Bpp);
+                texture.SetData(this.Game.GraphicsContext.CommandList, dataPointer);
+                surface.Value.ClearDirtyBounds();
+            }
             sprite.Texture = texture;
             imageElement.Source = sprite;
 
