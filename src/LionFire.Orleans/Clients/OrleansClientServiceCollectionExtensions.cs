@@ -106,7 +106,8 @@ public static class OrleansClientServiceCollectionExtensions
                 case ClusterDiscovery.Unspecified:
                     throw new ArgumentException($"Missing Configuration: {configKey}:Kind");
                 case ClusterDiscovery.Localhost:
-                    builder.UseLocalhostClustering();
+                    if (ClusterConfig.GatewayPort is { } gatewayPort) builder.UseLocalhostClustering(gatewayPort);
+                    else builder.UseLocalhostClustering();
                     break;
                 case ClusterDiscovery.Consul:
                     builder.UseConsulClientClustering(options =>

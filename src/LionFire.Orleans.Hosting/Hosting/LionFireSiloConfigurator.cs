@@ -137,11 +137,13 @@ public static class LionFireSiloConfiguratorX
                  .If(clusterConfigProvider.Kind == ClusterDiscovery.Localhost, s =>
                  // NOTE - redundant specification of ClusterId and ServiceId
                      {
-                         if (config.SiloPort.HasValue && config.LocalhostPrimaryClusterEndpoint != null) // LIMITATION: All or nothing for parameters
+                         if (config.SiloPort.HasValue && config.GatewayPort.HasValue)
                          {
+                             // Without another primary, this silo is the primary: the membership table lives in the primary, so
+                             // pointing at Orleans' default port (11111) while listening on ours would find no cluster.
                              s.UseLocalhostClustering(config.SiloPort ?? throw new ArgumentNullException(nameof(config.SiloPort))
                              , config.GatewayPort ?? throw new ArgumentNullException(nameof(config.GatewayPort))
-                             , config.LocalhostPrimaryClusterEndpoint ?? throw new ArgumentNullException(nameof(config.LocalhostPrimaryClusterEndpoint))
+                             , config.LocalhostPrimaryClusterEndpoint ?? new IPEndPoint(IPAddress.Loopback, config.SiloPort.Value)
                              , clusterConfigProvider.ServiceId
                              , clusterConfigProvider.ClusterId
                              );

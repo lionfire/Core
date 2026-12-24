@@ -28,6 +28,16 @@ public class OrleansClusterConfig
 
     #endregion
 
+    #region Client
+
+    /// <summary>
+    /// The silo's gateway port on this machine, for clients when <see cref="Kind"/> is <see cref="ClusterDiscovery.Localhost"/>.
+    /// Default: Orleans' own (30000).
+    /// </summary>
+    public int? GatewayPort { get; set; }
+
+    #endregion
+
     ///// <summary>
     ///// Name to use when registering the Silo service with a registry like Consul. (Can be overridden in Consul.)
     ///// </summary>

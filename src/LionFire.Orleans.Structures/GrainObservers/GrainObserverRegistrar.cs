@@ -55,13 +55,20 @@ public class GrainObserverRegistrar<TGrainObserver>
         _keyPrefix = Encoding.UTF8.GetBytes($"{_serviceId}/state/");
         _getKeyFunc = this._options.GetStorageKey ?? DefaultGetStorageKey;
 
-        redis = ConnectionMultiplexer.Connect(_options.ConfigurationOptions ?? throw new ArgumentNullException("Failed to get redis ConfigurationOptions from named Orleans redis source: " + redisStoreName));
+        if (_options.ConfigurationOptions != null) redis = ConnectionMultiplexer.Connect(_options.ConfigurationOptions);
+        else logger.LogWarning("No Redis grain storage named {RedisStoreName}: registrations of {GrainObserver} are kept in memory only.", redisStoreName, typeof(TGrainObserver).Name);
 #endif
 
     }
 
     public override async Task OnActivateAsync(CancellationToken cancellationToken)
     {
+        if (redis == null)
+        {
+            await base.OnActivateAsync(cancellationToken);
+            return;
+        }
+
         var existing = await DB.HashGetAllAsync(RedisKey);
 
         if (existing.Length == 0)
@@ -101,8 +108,9 @@ public class GrainObserverRegistrar<TGrainObserver>
 
 #if RedisCollections
     RedisGrainStorage redisGrainStorage;
-    ConnectionMultiplexer redis;
-    IDatabase DB => redis.GetDatabase();
+    /// <summary>Null when the silo has no Redis store by that name (e.g. an in-memory silo for development).</summary>
+    ConnectionMultiplexer? redis;
+    IDatabase DB => redis!.GetDatabase();
 #else
     IPersistentState<List<string>> persistentState;
 #endif
@@ -162,6 +170,11 @@ public class GrainObserverRegistrar<TGrainObserver>
     {
         await base.OnStateHasChanged();
 #if RedisCollections
+        if (redis == null)
+        {
+            pendingWrites.Clear();
+            return;
+        }
         var db = DB;
         var key = RedisKey;
 
