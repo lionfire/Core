@@ -13,6 +13,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MudBlazor.Services;
+using System.Runtime.CompilerServices;
 
 namespace LionFire.Hosting;
 
@@ -29,64 +30,11 @@ public static class WebHostFrameworkStartupInitializer
             // TODO - Valor Silo specific health checks
             ;
 
-            if (o.HealthChecksUI)
-            {
-                //services.AddHostedService<HealthCheckUrlSetter>();
-
-                services
-                     .AddHealthChecksUI(setupSettings: setup =>
-                     {
-                         //setup.ConfigureApiEndpointHttpclient((services, client) =>
-                         //{
-                         //    var logger = services.GetService<ILogger<WebFrameworkConfig>>();
-
-                         //    var f = services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features.Get<IServerAddressesFeature>();
-
-                         //    var first = f.Addresses.FirstOrDefault();
-                         //    if (first != null)
-                         //    {
-                         //        logger?.LogInformation("HealthChecksUI endpoint: {0}", first);
-                         //        first = first.Replace("0.0.0.0", "127.0.0.1");
-                         //        logger?.LogInformation("HealthChecksUI effective endpoint: {0}", first);
-                         //        client.BaseAddress = new Uri(first);
-                         //    }
-                         //    else
-                         //    {
-                         //        logger?.LogWarning("HealthChecksUI endpoint could not be determined.");
-                         //    }
-                         //});
-                         
-                         string? urlPrefix = o.HealthCheckUrlPrefix;
-                         if (urlPrefix == null)
-                         {
-                             if (o.Http)
-                             {
-                                 urlPrefix = $"http://localhost:{o.HttpPort}/";
-                             }
-                             else if (o.Https)
-                             {
-                                 urlPrefix = $"https://localhost:{o.HttpsPort}/";
-                             }
-                         }
-                         setup.AddHealthCheckEndpoint("self-detail", urlPrefix + "health/detail");
-                     })
-                     //.AddSqliteStorage("Data Source=HealthCheckHistory.sqlite3")
-                     .AddInMemoryStorage()
-                     ;
-            }
+            if (o.HealthChecksUI) { services.AddHealthChecksUI(o); }
         }
         if (o.Swagger || o.RequiresSwagger)
         {
-            services.AddEndpointsApiExplorer();
-            services.AddMvcCore()
-                .AddApiExplorer();
-
-#if Swashbuckle
-            services.AddSwaggerGen();
-#else // NSwag:
-            services.AddOpenApiDocument(); // add OpenAPI v3 document
-                                           //     services.AddSwaggerDocument(); // add Swagger v2 document
-#endif
+            services.AddSwagger();
         }
         //if (o.NSwag)
         //{
@@ -99,6 +47,68 @@ public static class WebHostFrameworkStartupInitializer
 
         return mvcBuilder;
     }
+
+    // HealthChecks.UI and NSwag are used only in methods of their own, which aren't inlined: a program that turns those features off can
+    // then leave the packages out. (The runtime loads what a method uses when it compiles the method, not when it gets there.)
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void AddHealthChecksUI(this IServiceCollection services, WebFrameworkConfig o)
+    {
+        //services.AddHostedService<HealthCheckUrlSetter>();
+        services
+             .AddHealthChecksUI(setupSettings: setup =>
+             {
+                 //setup.ConfigureApiEndpointHttpclient((services, client) =>
+                 //{
+                 //    var logger = services.GetService<ILogger<WebFrameworkConfig>>();
+                 //    var f = services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features.Get<IServerAddressesFeature>();
+                 //    var first = f.Addresses.FirstOrDefault();
+                 //    if (first != null)
+                 //    {
+                 //        logger?.LogInformation("HealthChecksUI endpoint: {0}", first);
+                 //        first = first.Replace("0.0.0.0", "127.0.0.1");
+                 //        logger?.LogInformation("HealthChecksUI effective endpoint: {0}", first);
+                 //        client.BaseAddress = new Uri(first);
+                 //    }
+                 //    else
+                 //    {
+                 //        logger?.LogWarning("HealthChecksUI endpoint could not be determined.");
+                 //    }
+                 //});
+                 
+                 string? urlPrefix = o.HealthCheckUrlPrefix;
+                 if (urlPrefix == null)
+                 {
+                     if (o.Http)
+                     {
+                         urlPrefix = $"http://localhost:{o.HttpPort}/";
+                     }
+                     else if (o.Https)
+                     {
+                         urlPrefix = $"https://localhost:{o.HttpsPort}/";
+                     }
+                 }
+                 setup.AddHealthCheckEndpoint("self-detail", urlPrefix + "health/detail");
+             })
+             //.AddSqliteStorage("Data Source=HealthCheckHistory.sqlite3")
+             .AddInMemoryStorage()
+             ;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void AddSwagger(this IServiceCollection services)
+    {
+        services.AddEndpointsApiExplorer();
+        services.AddMvcCore()
+            .AddApiExplorer();
+#if Swashbuckle
+        services.AddSwaggerGen();
+#else // NSwag:
+        services.AddOpenApiDocument(); // add OpenAPI v3 document
+                                       //     services.AddSwaggerDocument(); // add Swagger v2 document
+#endif
+    }
+
     private static IMvcBuilder? AddAspNetCore(this IServiceCollection services, WebFrameworkConfig o)
     {
         IMvcBuilder? mvcBuilder = null;
@@ -187,31 +197,33 @@ public static class WebHostFrameworkStartupInitializer
             if (!options.SwaggerInDevOnly || env.IsDevelopment())
             {
                 if (customInit != null) customInit(app, env);
-                else
-                {
-#if Swashbuckle
-                    app.UseSwagger();
-                    app.UseSwaggerUI(options =>
-                    {
-                        options.SwaggerEndpoint("/swagger/v1/swagger.json", "v1");
-                        //options.RoutePrefix = string.Empty;
-                    });
-#else // NSwag
-                    // Add OpenAPI 3.0 document serving middleware
-                    // Available at: http://localhost:<port>/swagger/v1/swagger.json
-                    app.UseOpenApi(); // serve OpenAPI/Swagger documents
-
-                    // Add web UIs to interact with the document
-                    // Available at: http://localhost:<port>/swagger
-                    app.UseSwaggerUi(); // serve Swagger UI
-                    app.UseReDoc(s => s
-                        .DocumentPath = "/swagger/v1/swagger.json" // Default: /swagger/{documentName}/swagger.json').
-                    ); // serve ReDoc UI
-#endif
-                }
+                else { UseSwagger(app); }
             }
         }
         return options;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void UseSwagger(IApplicationBuilder app)
+    {
+#if Swashbuckle
+        app.UseSwagger();
+        app.UseSwaggerUI(options =>
+        {
+            options.SwaggerEndpoint("/swagger/v1/swagger.json", "v1");
+            //options.RoutePrefix = string.Empty;
+        });
+#else // NSwag
+        // Add OpenAPI 3.0 document serving middleware
+        // Available at: http://localhost:<port>/swagger/v1/swagger.json
+        app.UseOpenApi(); // serve OpenAPI/Swagger documents
+        // Add web UIs to interact with the document
+        // Available at: http://localhost:<port>/swagger
+        app.UseSwaggerUi(); // serve Swagger UI
+        app.UseReDoc(s => s
+            .DocumentPath = "/swagger/v1/swagger.json" // Default: /swagger/{documentName}/swagger.json').
+        ); // serve ReDoc UI
+#endif
     }
 
     public static WebFrameworkConfig ConfigureAuth(this WebFrameworkConfig options, IApplicationBuilder app, IWebHostEnvironment env)
@@ -239,14 +251,14 @@ public static class WebHostFrameworkStartupInitializer
                 Predicate = _ => true,
                 ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
             });
-            if (options.HealthChecksUI)
-            {
-                endpoints.MapHealthChecksUI(config => config.UIPath = "/health-ui");
-            }
+            if (options.HealthChecksUI) { MapHealthChecksUI(endpoints); }
         }
 
         return options;
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void MapHealthChecksUI(IEndpointRouteBuilder endpoints) => endpoints.MapHealthChecksUI(config => config.UIPath = "/health-ui");
 
     public static WebFrameworkConfig MapEndpoints(this WebFrameworkConfig options, IEndpointRouteBuilder endpoints)
     {
