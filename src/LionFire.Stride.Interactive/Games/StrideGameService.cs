@@ -183,7 +183,8 @@ public class StrideGameService : IHostedService
         var g = game;
         if (g == null || finished.Task.IsCompleted) return;
         g.Exit();
-        await finished.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try { await finished.Task.WaitAsync(cancellationToken).ConfigureAwait(false); }
+        catch (OperationCanceledException) { Logger.LogWarning("The game didn't end in time. Its thread ends with the process."); }
     }
 
     #endregion
