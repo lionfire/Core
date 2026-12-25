@@ -13,7 +13,9 @@ namespace LionFire.Serialization
                 if (context.HasFlag(LionSerializeContext.External)) return true;
                 else return false;
             }
-            foreach (var attr in propertyInfo.GetCustomAttributes<IgnoreAttribute>())
+            // [Ignore] also counts for an override, unless the override says itself how it is written.
+            bool inherit = !propertyInfo.IsDefined(typeof(SerializeDefaultValueAttribute), inherit: false);
+            foreach (var attr in propertyInfo.GetCustomAttributes<IgnoreAttribute>(inherit))
             {
                 if ((attr.Ignore | context) != LionSerializeContext.None) return false;
             }

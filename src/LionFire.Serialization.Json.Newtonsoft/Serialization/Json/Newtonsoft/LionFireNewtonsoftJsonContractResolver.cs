@@ -68,6 +68,14 @@ namespace LionFire.Serialization.Json.Newtonsoft
             {
                 var declaredRule = property.ShouldSerialize; // From the type's own ShouldSerialize*() method
                 property.ShouldSerialize = o => declaredRule?.Invoke(o) != false && !IsEmptyOrNullCollection(property, o);
+
+                if (property.PropertyType != typeof(string))
+                {
+                    // An empty collection isn't written, so a missing one is empty and not null: leave what the constructor made.
+                    property.DefaultValueHandling = DefaultValueHandling.Include;
+                    // What was read replaces the items that the constructor put in, instead of following them.
+                    if (property.Writable && IsPlainCollection(property.PropertyType)) property.ObjectCreationHandling ??= ObjectCreationHandling.Replace;
+                }
             }
 
             // The counterpart of Newtonsoft's ShouldSerialize*(), which it has no convention for
@@ -118,6 +126,9 @@ namespace LionFire.Serialization.Json.Newtonsoft
             return true;
         }
 
+
+        private static bool IsPlainCollection(Type type) => type.IsArray || type.IsGenericType && PlainCollections.Contains(type.GetGenericTypeDefinition());
+        private static readonly HashSet<Type> PlainCollections = new() { typeof(IEnumerable<>), typeof(List<>), typeof(HashSet<>), typeof(SortedSet<>) };
 
         private bool IsEmptyOrNullCollection(JsonProperty property, object target)
         {

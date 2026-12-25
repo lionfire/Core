@@ -38,7 +38,7 @@ public interface IHRAsset : IAssetReadHandle // PORTINGGUIDE IHRAsset > RAsset
 //}
 
 [JsonConverter(typeof(KeyableConverter))]
-public class RAsset<TValue> : ReadHandlePassthrough<TValue, IAssetReference<TValue>>, IAssetReadHandle, IKeyable, IEquatable<RAsset<TValue>> 
+public class RAsset<TValue> : ReadHandlePassthrough<TValue, IAssetReference<TValue>>, IAssetReadHandle, IKeyable, IEquatable<RAsset<TValue>>, IInlineValueHandle
     //where TValue : IAsset<TValue>
     where TValue : class
 {
@@ -74,6 +74,9 @@ public class RAsset<TValue> : ReadHandlePassthrough<TValue, IAssetReference<TVal
 
     #endregion
 
+    Type IInlineValueHandle.InlineValueType => typeof(TValue);
+    object IInlineValueHandle.InlineValue { get => Key == null && HasValue ? Value : null; set => Value = (TValue)value; }
+
     public string AssetPath => Reference?.Path;
     public new AssetReference<TValue> Reference { get => (AssetReference<TValue>)base.Reference; set => base.Reference = value; }
     IAssetReference IReferenceable<IAssetReference>.Reference => Reference;
@@ -81,7 +84,7 @@ public class RAsset<TValue> : ReadHandlePassthrough<TValue, IAssetReference<TVal
     public static RAsset<TValue> Get(string assetPath)
         => assetPath;
 
-    public override string ToString() => Reference.ToString();
+    public override string ToString() => Reference?.ToString() ?? (HasValue ? Value.ToString() : "(empty)");
 
     #region Equality
 

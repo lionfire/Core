@@ -27,12 +27,31 @@ namespace LionFire.Assets
             //result ??= (IKeyable<string>)Activator.CreateInstance(objectType);
             result = (IKeyable<string>)Activator.CreateInstance(objectType);
 
+            if (reader.TokenType == JsonToken.StartObject && result is IInlineValueHandle inline)
+            {
+                inline.InlineValue = serializer.Deserialize(reader, inline.InlineValueType);
+                return result;
+            }
+
             result.Key = reader.Value as string;
             return result;
         }
         public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
         {
-            writer.WriteValue(((IKeyed<string>)value).Key);
+            var key = ((IKeyed<string>)value).Key;
+            if (key == null && value is IInlineValueHandle { InlineValue: { } inlineValue } inline)
+            {
+                serializer.Serialize(writer, inlineValue, inline.InlineValueType);
+                return;
+            }
+            writer.WriteValue(key);
         }
+    }
+
+    /// <summary>A handle that can also be made from an object that has no key (yet). Then the object itself is written in its place.</summary>
+    internal interface IInlineValueHandle
+    {
+        Type InlineValueType { get; }
+        object InlineValue { get; set; }
     }
 }

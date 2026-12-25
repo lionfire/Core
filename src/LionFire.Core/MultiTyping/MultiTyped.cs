@@ -645,14 +645,14 @@ public class MultiTyped : IMultiTyped, IMultiTypable
     {
         foreach (var obj in objects)
         {
-            this.AddType(obj);
+            SetType(obj, obj.GetType());
         }
     }
     public MultiTyped(params object[] objects)
     {
         foreach (var obj in objects)
         {
-            this.AddType(obj);
+            SetType(obj, obj.GetType());
         }
     }
     public MultiTyped(params IMultiTypableVisitor[] items)
@@ -684,7 +684,17 @@ public class MultiTyped : IMultiTyped, IMultiTypable
 
     public IEnumerable<Type> Types => TypeDict == null ? Enumerable.Empty<Type>() : TypeDict.Keys;
 
-    public IEnumerable<object> SubTypes => TypeDict?.Values ?? Enumerable.Empty<object>();
+    /// <remarks>Can be set so that it survives saving and loading. Every object then gets the slot of its own type.</remarks>
+    public IEnumerable<object> SubTypes
+    {
+        get => TypeDict?.Values ?? Enumerable.Empty<object>();
+        set
+        {
+            var objects = value?.ToArray() ?? Array.Empty<object>(); // It may be what this has now
+            ClearSubTypes(disposeSubTypes: false);
+            foreach (var obj in objects) SetType(obj, obj.GetType());
+        }
+    }
 
     [Ignore]
     IMultiTyped IMultiTypable.MultiTyped => this;
