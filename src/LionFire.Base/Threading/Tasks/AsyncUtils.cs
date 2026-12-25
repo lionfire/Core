@@ -18,7 +18,7 @@ public static class AsyncUtils
         // Whatever is first decides: the handle, the time or the cancellation. What waits for the task runs elsewhere, not in the thread that watches handles.
         var outcome = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var watch = ThreadPool.RegisterWaitForSingleObject(handle, (_, timeIsUp) => outcome.TrySetResult(!timeIsUp), null, millisecondsTimeout, executeOnlyOnce: true);
-        var cancellation = cancellationToken.UnsafeRegister(_ => outcome.TrySetCanceled(cancellationToken), null);
+        var cancellation = cancellationToken.Register(() => outcome.TrySetCanceled(cancellationToken), useSynchronizationContext: false);
 
         return CleanUpAfter();
 
