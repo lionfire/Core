@@ -566,9 +566,16 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
             isRightDown = false;
             EnqueueMouse(ULMouseEventType.MouseUp, position, ULMouseEventButton.Right);
         }
-        if (Input.MouseWheelDelta != 0)
+        // An event for each notch, as in browsers: a page may count them. (Input.MouseWheelDelta only knows the largest turn of a frame.)
+        foreach (var turn in Input.Events)
         {
-            pendingInputEvents.ScrollEvents.Enqueue(new ULScrollEvent { Type = ULScrollEventType.ByPixel, DeltaY = (int)(Input.MouseWheelDelta * WheelPixels) });
+            if (turn is not Stride.Input.MouseWheelEvent { WheelDelta: var rest }) continue;
+            while (rest != 0)
+            {
+                var notch = Math.Clamp(rest, -1, 1);
+                rest -= notch;
+                pendingInputEvents.ScrollEvents.Enqueue(new ULScrollEvent { Type = ULScrollEventType.ByPixel, DeltaY = (int)(notch * WheelPixels) });
+            }
         }
     }
     private bool isRightDown;
