@@ -10,8 +10,8 @@ namespace LionFire.IO;
 /// </summary>
 /// <remarks>
 /// It stays the same file in what counts: a link still leads to it, its Unix permissions stay, and one that is read-only isn't replaced. But it
-/// belongs to whoever saved it last, and other hard links go on having the old content. It isn't forced to the disk, so what was saved just
-/// before a power failure can still be lost.
+/// belongs to whoever saved it last, other hard links go on having the old content, and on Windows it gets the folder's permissions, not those
+/// that were set on the file alone. It isn't forced to the disk, so what was saved just before a power failure can still be lost.
 /// </remarks>
 public static class WholeFile
 {
