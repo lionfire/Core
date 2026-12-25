@@ -181,11 +181,8 @@ public partial class LionFireEnvironment
     {
         get
         {
-            isMultiApplicationEnvironment ??= IsUnitTest == true;
-            return isMultiApplicationEnvironment.Value;
-            //if (isMultiApplicationEnvironment.HasValue) return isMultiApplicationEnvironment.Value;
-
-            //return IsUnitTest == true;
+            // The default isn't kept: that could overwrite what another thread sets at the same moment.
+            return isMultiApplicationEnvironment ?? IsUnitTest;
         }
         set
         {
