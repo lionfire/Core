@@ -142,7 +142,7 @@ html.lionfire, html.lionfire > body, html.lionfire > body > div.page {
 
 .navbar-brand {
     font-size: 1.6rem !important;
-    font-family: 'Steelfish', sans-serif;
+    font-family: 'Arial Narrow', sans-serif;
 }
 
 
@@ -220,7 +220,7 @@ html.lionfire body.dark {
         /*line-height: 3rem;*/
         background: #00000080;
         padding: 0 3px;
-        font-family: 'Novecento', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+        font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
         font-weight: 700;
         /*padding: 2px 4px;*/
     }
