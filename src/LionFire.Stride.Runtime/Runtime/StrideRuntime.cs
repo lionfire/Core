@@ -65,7 +65,7 @@ public static class StrideRuntimeMetrics
 /// <remarks>
 /// Based on GameBase.cs
 /// </summary>
-public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
+public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem, IDisposable
     where TSceneSystem : SceneSystem
 {
 
@@ -336,7 +336,7 @@ public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
     {
         mainSceneName ??= DefaultMainSceneName;
 
-        var scene = await Content.LoadAsync<Scene>(mainSceneName, loadSettings);
+        var scene = mainScene = await Content.LoadAsync<Scene>(mainSceneName, loadSettings);
 
         SceneInstance = new SceneInstance(StrideServices, scene, ExecutionMode.None);
         //if (SceneInstance.RootScene != null)
@@ -351,6 +351,8 @@ public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
     }
 
     protected abstract EntityProcessor CreatePhysicsProcessor();
+
+    private Scene? mainScene;
 
     #endregion
 
@@ -875,6 +877,28 @@ public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
         lock (TickLock) { } // A tick may have been under way.
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Stops, and frees the scene, the physics world (which is unmanaged memory) and the content. For when nothing uses the entities any more.
+    /// </summary>
+    public virtual void Dispose()
+    {
+        if (isDisposed) return;
+        isDisposed = true;
+
+        if (gamePlatform != null) Exit();
+        lock (TickLock)
+        {
+            if (!gameSystems.Contains(SceneSystem)) SceneInstance?.Dispose(); // It never ran.
+            gameSystems.Dispose(); // The last one first: the scene system, whose physics processor releases its simulation, before the physics system
+            if (mainScene != null) Content.Unload(mainScene);
+            mainScene = null;
+        }
+        (gamePlatform as IDisposable)?.Dispose();
+        cts.Dispose();
+        GC.SuppressFinalize(this);
+    }
+    private bool isDisposed;
 
     #endregion
 }
