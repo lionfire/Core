@@ -1,5 +1,5 @@
 ﻿using LionFire.StateMachines.Class;
-using LionFire.Threading;
+using Nito.AsyncEx;
 using System.Threading;
 
 namespace LionFire.Hosting;
@@ -18,14 +18,20 @@ public abstract class HostedServiceMachine<TConcrete> : IHostedService
         sm = new StateMachineState<HostedServiceState, HostedServiceTransitions, TConcrete>((TConcrete)(object)this);
     }
 
-    private readonly ManualResetEventAsync mre = new ManualResetEventAsync(false, false);
+    private readonly AsyncManualResetEvent mre = new();
 
     #region WaitForStarted
 
     public async Task WaitForStarted() => await mre.WaitAsync();
     public async Task WaitForStarted(CancellationToken cancellationToken) => await mre.WaitAsync(cancellationToken);
-    public async Task WaitForStarted(TimeSpan timeout, CancellationToken cancellationToken) => await mre.WaitAsync(timeout, cancellationToken);
-    public async Task WaitForStarted(TimeSpan timeout) => await mre.WaitAsync(timeout);
+    /// <summary>Returns when the time is up, whether it has started or not.</summary>
+    public async Task WaitForStarted(TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        try { await mre.WaitAsync(cancellationToken).WaitAsync(timeout); }
+        catch (TimeoutException) { }
+    }
+    /// <inheritdoc cref="WaitForStarted(TimeSpan, CancellationToken)"/>
+    public Task WaitForStarted(TimeSpan timeout) => WaitForStarted(timeout, CancellationToken.None);
 
     #endregion
 

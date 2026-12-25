@@ -1,260 +1,82 @@
-﻿// Retrieved from http://deanchalk.com/c-fast-parallel-concurrentlistt-implementation/
-// on 2014.11.15 
-// Assume Public Domain License
-using System;
+﻿using System;
 using System.Collections;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace LionFire.Collections.Concurrent
 {
+    /// <summary>
+    /// A list that several threads can use at once: each call is done as a whole, under one lock.
+    /// Going through it gives the items that were in it at the start, so it may change meanwhile.
+    /// </summary>
+    /// <remarks>Two calls in a row aren't one: hold <see cref="SyncRoot"/> when the second depends on the first.</remarks>
     public class ConcurrentList<T> : IList, IList<T>
     {
-        private readonly List<T> underlyingList = new List<T>();
-        private readonly object syncRoot = new object();
-        private readonly ConcurrentQueue<T> underlyingQueue;
-        private bool requiresSync;
-        private bool isDirty;
+        private readonly List<T> items = new();
 
-        public ConcurrentList()
-        {
-            underlyingQueue = new ConcurrentQueue<T>();
-        }
+        public object SyncRoot { get; } = new();
 
-        public ConcurrentList(IEnumerable<T> items) : this()
-        {
-            AddRange(items);
-        }
+        public ConcurrentList() { }
+        public ConcurrentList(IEnumerable<T> items) => this.items.AddRange(items);
 
-        private void UpdateLists()
-        {
-            if (!isDirty) return;
+        #region Reading
 
-            lock (syncRoot)
-            {
-                requiresSync = true;
-                while (underlyingQueue.TryDequeue(out T temp)) underlyingList.Add(temp);
-                requiresSync = false;
-            }
-        }
+        public int Count { get { lock (SyncRoot) return items.Count; } }
 
-        public IEnumerator<T> GetEnumerator()
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                return underlyingList.GetEnumerator();
-            }
-        }
+        public bool Contains(T item) { lock (SyncRoot) return items.Contains(item); }
+        public int IndexOf(T item) { lock (SyncRoot) return items.IndexOf(item); }
 
-        IEnumerator IEnumerable.GetEnumerator()
-        {
-            return GetEnumerator();
-        }
+        /// <summary>Linq's ToArray asks for the count first, and fails when the list grows before it copies.</summary>
+        public T[] ToArray() { lock (SyncRoot) return items.ToArray(); }
+
+        public void CopyTo(T[] array, int arrayIndex) { lock (SyncRoot) items.CopyTo(array, arrayIndex); }
+
+        public IEnumerator<T> GetEnumerator() => ((IEnumerable<T>)ToArray()).GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        #endregion
+
+        #region Changing
+
+        public void Add(T item) { lock (SyncRoot) items.Add(item); }
 
         public void AddRange(IEnumerable<T> items)
         {
-            foreach (var item in items)
-            {
-                Add(item);
-            }
-        }
-        public void Add(T item)
-        {
-            if (requiresSync)
-                lock (syncRoot)
-                    underlyingQueue.Enqueue(item);
-            else
-                underlyingQueue.Enqueue(item);
-            isDirty = true;
-            lock (syncRoot)
-            {
-                UpdateLists();
-            }
+            var added = new List<T>(items); // Before the lock: this can run code of the caller
+            lock (SyncRoot) this.items.AddRange(added);
         }
 
-        public int Add(object value)
-        {
-            if (requiresSync)
-                lock (syncRoot)
-                    underlyingQueue.Enqueue((T)value);
-            else
-                underlyingQueue.Enqueue((T)value);
-            isDirty = true;
-            lock (syncRoot)
-            {
-                UpdateLists();
-                return underlyingList.IndexOf((T)value);
-            }
-        }
-
-        public bool Contains(object value)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                return underlyingList.Contains((T)value);
-            }
-        }
-
-        public int IndexOf(object value)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                return underlyingList.IndexOf((T)value);
-            }
-        }
-
-        public void Insert(int index, object value)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                underlyingList.Insert(index, (T)value);
-            }
-        }
-
-        public void Remove(object value)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                underlyingList.Remove((T)value);
-            }
-        }
-
-        public void RemoveAt(int index)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                underlyingList.RemoveAt(index);
-            }
-        }
+        public void Insert(int index, T item) { lock (SyncRoot) items.Insert(index, item); }
+        public bool Remove(T item) { lock (SyncRoot) return items.Remove(item); }
+        public void RemoveAt(int index) { lock (SyncRoot) items.RemoveAt(index); }
+        public void Clear() { lock (SyncRoot) items.Clear(); }
 
         T IList<T>.this[int index]
         {
-            get
-            {
-                lock (syncRoot)
-                {
-                    UpdateLists();
-                    return underlyingList[index];
-                }
-            }
-            set
-            {
-                lock (syncRoot)
-                {
-                    UpdateLists();
-                    underlyingList[index] = value;
-                }
-            }
+            get { lock (SyncRoot) return items[index]; }
+            set { lock (SyncRoot) items[index] = value; }
         }
+
+        #endregion
+
+        #region IList
+
+        public bool IsReadOnly => false;
+        public bool IsFixedSize => false;
+        public bool IsSynchronized => true;
 
         object IList.this[int index]
         {
-            get { return ((IList)this)[index]; }
-            set { ((IList)this)[index] = (T)value; }
+            get => ((IList<T>)this)[index];
+            set => ((IList<T>)this)[index] = (T)value;
         }
 
-        public bool IsReadOnly
-        {
-            get { return false; }
-        }
+        public int Add(object value) { lock (SyncRoot) return ((IList)items).Add(value); }
+        public void Insert(int index, object value) { lock (SyncRoot) ((IList)items).Insert(index, value); }
+        public void Remove(object value) { lock (SyncRoot) ((IList)items).Remove(value); }
+        public bool Contains(object value) { lock (SyncRoot) return ((IList)items).Contains(value); }
+        public int IndexOf(object value) { lock (SyncRoot) return ((IList)items).IndexOf(value); }
+        public void CopyTo(Array array, int index) { lock (SyncRoot) ((ICollection)items).CopyTo(array, index); }
 
-        public bool IsFixedSize
-        {
-            get { return false; }
-        }
-
-        public void Clear()
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                underlyingList.Clear();
-            }
-        }
-
-        public bool Contains(T item)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                return underlyingList.Contains(item);
-            }
-        }
-
-        public void CopyTo(T[] array, int arrayIndex)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                underlyingList.CopyTo(array, arrayIndex);
-            }
-        }
-
-        public bool Remove(T item)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                return underlyingList.Remove(item);
-            }
-        }
-
-        public void CopyTo(Array array, int index)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                underlyingList.CopyTo((T[])array, index);
-            }
-        }
-
-        public int Count
-        {
-            get
-            {
-                lock (syncRoot)
-                {
-                    UpdateLists();
-                    return underlyingList.Count;
-                }
-            }
-        }
-
-        public object SyncRoot
-        {
-            get { return syncRoot; }
-        }
-
-        public bool IsSynchronized
-        {
-            get { return true; }
-        }
-
-        public int IndexOf(T item)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                return underlyingList.IndexOf(item);
-            }
-        }
-
-        public void Insert(int index, T item)
-        {
-            lock (syncRoot)
-            {
-                UpdateLists();
-                underlyingList.Insert(index, item);
-            }
-        }
+        #endregion
     }
 }

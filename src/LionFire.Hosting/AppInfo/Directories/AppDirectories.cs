@@ -79,115 +79,20 @@ public class AppDirectories
     #endregion
 
 
-    #region Create Program Data Folder
+    #region Create Program Data Folders
 
-    // Simplifies the creation of folders in the CommonApplicationData folder
-    // and setting of permissions for all users.
-    // Retrieved from: http://www.codeproject.com/tips/61987/Allow-write-modify-access-to-CommonApplicationData.aspx under CPOL
-    
     /// <summary>
-    /// Creates a new instance of this class creating the specified company and application folders
-    /// if they don't already exist and optionally allows write/modify to all users.
+    /// Creates <see cref="CompanyProgramData"/> and <see cref="AppProgramDataDir"/> where they are missing. One that is null is left out.
     /// </summary>
-    ///// <param name="allUsers"></param>
-    /// <remarks>If the application folder already exists then permissions if requested are NOT altered.
-    /// </remarks>
-    // TODO: Verify permissions, if already exists
     // TODO REVIEW: Eliminate appInfo parameter?  It should be redundant to appDirectories
-    public static void CreateProgramDataFolders(AppInfo appInfo, AppDirectories appDirectories/*, bool allUsers = false*/)
+    public static void CreateProgramDataFolders(AppInfo appInfo, AppDirectories appDirectories)
     {
-        string? companyFolder = appInfo.OrgDir;
-        //string? applicationFolder = appInfo.CustomAppDirName;
-
-        // Gets the path of the company's data folder.
-        // c:\ProgramData\{CompanyFolder}
-        string? CompanyFolderPath = appDirectories.CompanyProgramData;
-
-        /// Gets the path of the application's data folder.
-        /// c:\ProgramData\{CompanyFolder}\{applicationFolder}
-        string? ApplicationFolderPath = appDirectories.AppProgramDataDir;
-
-#if NETCOREAPP
-        DirectoryInfo directoryInfo;
-        if (CompanyFolderPath != null && !Directory.Exists(CompanyFolderPath))
+        foreach (var folder in new[] { appDirectories.CompanyProgramData, appDirectories.AppProgramDataDir })
         {
-            Console.WriteLine("Creating " + CompanyFolderPath);
-            directoryInfo = Directory.CreateDirectory(CompanyFolderPath);
-            //bool modified;
-            //directorySecurity = directoryInfo.GetAccessControl();
-            //rule = new FileSystemAccessRule(
-            //        securityIdentifier,
-            //        FileSystemRights.Write |
-            //        FileSystemRights.ReadAndExecute |
-            //        FileSystemRights.Modify,
-            //        AccessControlType.Allow);
-            //directorySecurity.ModifyAccessRule(AccessControlModification.Add, rule, out modified);
-            //directoryInfo.SetAccessControl(directorySecurity);
+            if (folder == null || Directory.Exists(folder)) continue;
+            Console.WriteLine("Creating " + folder);
+            Directory.CreateDirectory(folder);
         }
-        if (ApplicationFolderPath != null && !Directory.Exists(ApplicationFolderPath))
-        {
-            Console.WriteLine("Creating " + ApplicationFolderPath);
-            directoryInfo = Directory.CreateDirectory(ApplicationFolderPath);
-            //if (allUsers)
-            {
-                //bool modified;
-                //directorySecurity = directoryInfo.GetAccessControl();
-                //rule = new FileSystemAccessRule(
-                //    securityIdentifier,
-                //    FileSystemRights.Write |
-                //    FileSystemRights.ReadAndExecute |
-                //    FileSystemRights.Modify,
-                //    InheritanceFlags.ContainerInherit |
-                //    InheritanceFlags.ObjectInherit,
-                //    PropagationFlags.InheritOnly,
-                //    AccessControlType.Allow);
-                //directorySecurity.ModifyAccessRule(AccessControlModification.Add, rule, out modified);
-                //directoryInfo.SetAccessControl(directorySecurity);
-            }
-        }
-#elif NETFRAMEWORK
-        DirectoryInfo directoryInfo;
-        DirectorySecurity directorySecurity;
-        AccessRule rule;
-        SecurityIdentifier securityIdentifier = new SecurityIdentifier
-            (WellKnownSidType.BuiltinUsersSid, null);
-        if (!Directory.Exists(CompanyFolderPath))
-        {
-            directoryInfo = Directory.CreateDirectory(CompanyFolderPath);
-            bool modified;
-            directorySecurity = directoryInfo.GetAccessControl();
-            rule = new FileSystemAccessRule(
-                    securityIdentifier,
-                    FileSystemRights.Write |
-                    FileSystemRights.ReadAndExecute |
-                    FileSystemRights.Modify,
-                    AccessControlType.Allow);
-            directorySecurity.ModifyAccessRule(AccessControlModification.Add, rule, out modified);
-            directoryInfo.SetAccessControl(directorySecurity);
-        }
-        if (!Directory.Exists(ApplicationFolderPath))
-        {
-            directoryInfo = Directory.CreateDirectory(ApplicationFolderPath);
-            if (allUsers)
-            {
-                bool modified;
-                directorySecurity = directoryInfo.GetAccessControl();
-                rule = new FileSystemAccessRule(
-                    securityIdentifier,
-                    FileSystemRights.Write |
-                    FileSystemRights.ReadAndExecute |
-                    FileSystemRights.Modify,
-                    InheritanceFlags.ContainerInherit |
-                    InheritanceFlags.ObjectInherit,
-                    PropagationFlags.InheritOnly,
-                    AccessControlType.Allow);
-                directorySecurity.ModifyAccessRule(AccessControlModification.Add, rule, out modified);
-                directoryInfo.SetAccessControl(directorySecurity);
-            }
-        }
-#else
-        throw new NotImplementedException();
-#endif
     }
 
     #endregion
