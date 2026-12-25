@@ -14,7 +14,7 @@ public class NativeFilesystem : IVirtualFilesystem
 
     public Task<bool> DirectoryExists(string path) => Task.Run(() => Directory.Exists(path));
 
-    public Task<IEnumerable<string>> GetFiles(string path) => Task.Run(() => (IEnumerable<string>)Directory.GetFiles(path));
+    public Task<IEnumerable<string>> GetFiles(string path) => Task.Run(() => Directory.GetFiles(path).Where(f => !WholeFile.IsTemporary(f)));
 
     #endregion
 

@@ -18,21 +18,21 @@ public static class FilesystemResilienceHostingX
     // See: https://www.pollydocs.org/strategies/retry.html
     // See: https://www.pollydocs.org/strategies/timeout.html
 
+    /// <summary>See <see cref="FilesystemRetryPolicy.Default"/>.</summary>
+    public static ResiliencePipelineBuilder AddDefaultFilesystemRetry(this ResiliencePipelineBuilder builder) => builder
+        .AddRetry(new RetryStrategyOptions
+        {
+            // "being used by another process"
+            ShouldHandle = new PredicateBuilder().Handle<IOException>(FilesystemRetryPolicy.IsPassing),
+            BackoffType = DelayBackoffType.Exponential,
+            Delay = TimeSpan.FromMilliseconds(100),
+            MaxDelay = TimeSpan.FromSeconds(1),
+            MaxRetryAttempts = 6, // After 0.1, 0.2, 0.4, 0.8, 1 and 1 s
+        });
+
     public static IServiceCollection AddDefaultFilesystemResiliencePolicies(this IServiceCollection services)
        => services
-        .AddResiliencePipeline(FilesystemRetryPolicy.Default, static builder =>
-        {
-            builder.AddRetry(new RetryStrategyOptions
-            {
-                // "being used by another process"
-                ShouldHandle = new PredicateBuilder().Handle<IOException>(),
-                BackoffType = DelayBackoffType.Exponential,
-                Delay = TimeSpan.FromMilliseconds(200),
-                MaxDelay = TimeSpan.FromSeconds(1),
-                MaxRetryAttempts = 10,
-            });
-            builder.AddTimeout(TimeSpan.FromSeconds(1.5));
-        })
+        .AddResiliencePipeline(FilesystemRetryPolicy.Default, static builder => builder.AddDefaultFilesystemRetry())
 
         //.AddResiliencePipeline(/* OLD */, static builder =>
         //{

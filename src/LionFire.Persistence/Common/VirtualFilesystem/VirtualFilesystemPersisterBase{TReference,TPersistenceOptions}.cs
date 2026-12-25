@@ -838,6 +838,7 @@ public abstract partial class VirtualFilesystemPersisterBase<TReference, TPersis
                 {
                     serializationResult = await SerializeToOutput(obj, effectiveFSPath, strategy, replaceMode, operation, context).ConfigureAwait(false);
                 }
+                catch (FileLockedException) { throw; } // Has been tried for long enough, and another serializer would find it locked, too
                 catch (IOException ex) when (ex.Message.Contains("used by another process")) // System.IO
                 {
                     serializationResult = SerializationResult.SharingViolation;

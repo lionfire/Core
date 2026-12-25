@@ -69,8 +69,8 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
 
     #region Optional
 
-    //[TryInject]
-    public ResiliencePipeline? ResiliencePipeline { get; }
+    /// <summary>For saving a file that another program has open at the moment. See <see cref="FilesystemRetryPolicy.Default"/>.</summary>
+    public ResiliencePipeline ResiliencePipeline { get; }
 
     #endregion
 
@@ -98,8 +98,10 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
         {
             ResiliencePipeline = p;
         }
-        else ResiliencePipeline = null;
+        else ResiliencePipeline = defaultPipeline.Value;
     }
+
+    private static readonly Lazy<ResiliencePipeline> defaultPipeline = new(() => new ResiliencePipelineBuilder().AddDefaultFilesystemRetry().Build());
 
     #endregion
 
@@ -160,6 +162,10 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
 
     #region Write
 
+    /// <summary>
+    /// Directly into the file: whoever writes to the stream might not finish, and that can't be told from here. What this class saves itself goes
+    /// through <see cref="WholeFile"/>.
+    /// </summary>
     public override Task<Stream> WriteStream(string path, ReplaceMode replaceMode)
     {
         OpenReadWriteStreamC.IncrementWithContext();
@@ -175,36 +181,39 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
         => Task.Run(() =>
         {
             WriteBytesC.IncrementWithContext();
-            Execute(() =>
+            Save(path, file =>
             {
                 //WriteBytesAttemptC.IncrementWithContext(); // TODO: Separate counter to track retries and this top level call, or else track failures somehow?
                 l.LogDebug("Writing {Length} bytes to {Path}", bytes.Length, path);
-                File.WriteAllBytes(path, bytes);
+                file.Write(bytes);
             });
         });
 
     public override Task WriteString(string path, string str, ReplaceMode replaceMode) => Task.Run(() =>
     {
         WriteTextC.IncrementWithContext();
-        Execute(() =>
+        Save(path, file =>
         {
             //WriteTextAttemptC.IncrementWithContext(); // TODO: Separate counter to track retries and this top level call, or else track failures somehow?
             l.LogDebug("Writing {Length} characters of text to {Path}", str.Length, path);
-            File.WriteAllText(path, str);
+            using var writer = new StreamWriter(file, leaveOpen: true); // UTF-8 without a mark, as File.WriteAllText does
+            writer.Write(str);
         });
     });
 
-    void Execute(Action a)
-    {
-        if (ResiliencePipeline != null)
+    public override Task<SerializationResult> SerializeToStream<T>(T obj, string fsPath, ISerializationStrategy strategy, ReplaceMode replaceMode, PersistenceOperation? operation, PersistenceContext? context)
+        => Task.Run(() =>
         {
-            ResiliencePipeline.Execute(a);
-        }
-        else
-        {
-            a();
-        }
-    }
+            OpenReadWriteStreamC.IncrementWithContext();
+            l.LogDebug("Writing {Type} to {Path}", typeof(T).Name, fsPath);
+            if (replaceMode.ToFileMode() == FileMode.Open && !File.Exists(fsPath)) throw new FileNotFoundException(null, fsPath);
+            SerializationResult? result = null;
+            WholeFile.Write(fsPath, file => (result = strategy.ToStream(obj, file, operation, context)).IsSuccess, ResiliencePipeline.Execute);
+            return result!;
+        });
+
+    private void Save(string path, Action<Stream> write)
+        => WholeFile.Write(path, file => { write(file); return true; }, ResiliencePipeline.Execute);
 
     #endregion
 
