@@ -588,12 +588,32 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
 
 #if ULNet
     /// <summary>
+    /// Asks the page where it is. Ultralight tells of a page that was loaded, but neither OnChangeURL nor View.URL of one that a script
+    /// has changed to (history.pushState), as Blazor does.
+    /// </summary>
+    private void UpdateKeyboardPage()
+    {
+        if (PageTakesKeyboard is not { } takesKeyboard || Stopwatch.GetElapsedTime(pageAddressReadAt) < PageAddressInterval) return;
+        pageAddressReadAt = Stopwatch.GetTimestamp();
+
+        var address = View.EvaluateScript("location.href", out _);
+        if (string.IsNullOrEmpty(address) || address == pageAddress) return;
+        pageAddress = address;
+        isKeyboardPage = takesKeyboard(address);
+    }
+    private static readonly TimeSpan PageAddressInterval = TimeSpan.FromMilliseconds(100);
+    private long pageAddressReadAt;
+    private string? pageAddress;
+
+    /// <summary>
     /// Forwards the frame's keys: the key itself, for shortcuts and moving the focus, and, while a text field has the focus,
     /// the text the player's keyboard layout makes of it.
     /// </summary>
     private void ForwardKeyboard()
     {
         if (!Visible || !Input.HasKeyboard) return;
+
+        UpdateKeyboardPage();
 
         var textFocus = View.HasInputFocus;
         if (textFocus != hasTextFocus)
@@ -729,7 +749,6 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
         View.OnAddConsoleMessage += (source, level, message, line, column, sourceId) => Logger.Log(
             level switch { ULMessageLevel.Error => LogLevel.Error, ULMessageLevel.Warning => LogLevel.Warning, _ => LogLevel.Information },
             "[page] {Message} ({Source}:{Line}:{Column})", message, sourceId, line, column);
-        View.OnChangeURL += url => isKeyboardPage = PageTakesKeyboard?.Invoke(url) == true;
 #endif
 
         #endregion
