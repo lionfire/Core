@@ -56,7 +56,9 @@ public static class SiloHostBuilder
 
         var siloOptions2 = new SiloProgramConfig(lf.HostBuilder.Configuration);
 
-        ClearConsulSilos(lf.HostBuilder).AsTask().Wait(); // TEMP - move this to a configurable location in the framework somewhere, and do not run in prod, obviously.
+        // Only when Consul is what the silo clusters with: this deletes keys there.
+        if (new LionFireSiloConfigurator(lf.HostBuilder.Configuration).Kind == ClusterDiscovery.Consul)
+            ClearConsulSilos(lf.HostBuilder).AsTask().Wait(); // TEMP - move this to a configurable location in the framework somewhere, and do not run in prod, obviously.
 
         lf
             .ConfigureServices((context, services) =>
