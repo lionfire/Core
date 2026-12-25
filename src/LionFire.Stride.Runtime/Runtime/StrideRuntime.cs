@@ -324,19 +324,28 @@ public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
 
     #region Load
 
-    private bool isLoaded = false;
-    public async Task Load()
+    private Task? load;
+    private readonly object loadLock = new();
+
+    /// <summary>
+    /// Loads the scene once. Every caller waits for it: a simulation that starts before the physics are complete ends the program with its first body.
+    /// </summary>
+    public Task Load()
     {
-        if (isLoaded) return;
-        isLoaded = true; // TODO: guard against multiple calls
-        await LoadMainScene();
+        lock (loadLock) return load ??= LoadMainScene();
     }
 
     protected virtual async Task LoadMainScene(string? mainSceneName = null)
     {
         mainSceneName ??= DefaultMainSceneName;
 
-        var scene = mainScene = await Content.LoadAsync<Scene>(mainSceneName, loadSettings);
+        Scene scene;
+        if (Content.Exists(mainSceneName)) scene = mainScene = await Content.LoadAsync<Scene>(mainSceneName, loadSettings);
+        else
+        {
+            Logger.LogWarning("There is no scene '{scene}', so an empty one is used.", mainSceneName);
+            scene = new Scene();
+        }
 
         SceneInstance = new SceneInstance(StrideServices, scene, ExecutionMode.None);
         //if (SceneInstance.RootScene != null)
@@ -352,7 +361,7 @@ public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
 
     protected abstract EntityProcessor CreatePhysicsProcessor();
 
-    private Scene? mainScene;
+    private Scene? mainScene; // If it came from the content
 
     #endregion
 
@@ -885,6 +894,10 @@ public abstract class StrideRuntime<TSceneSystem> : IStrideRuntime, ISceneSystem
     {
         if (isDisposed) return;
         isDisposed = true;
+
+        Task? loading;
+        lock (loadLock) loading = load;
+        try { loading?.GetAwaiter().GetResult(); } catch { } // Whoever called Load has heard of it.
 
         if (gamePlatform != null) Exit();
         lock (TickLock)
