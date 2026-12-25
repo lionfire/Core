@@ -650,6 +650,9 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
         if (Input.IsKeyDown(Keys.LeftCtrl) || Input.IsKeyDown(Keys.RightCtrl)) modifiers |= ULKeyEventModifiers.CtrlKey;
         if (Input.IsKeyDown(Keys.LeftAlt) || Input.IsKeyDown(Keys.RightAlt)) modifiers |= ULKeyEventModifiers.AltKey;
 
+        // Alt+Enter is for the window (fullscreen). A page would take it for Enter, and press a button.
+        if (modifiers.HasFlag(ULKeyEventModifiers.AltKey) && key.Key is Keys.Enter or Keys.NumPadEnter) return;
+
         pendingInputEvents.KeyboardEvents.Enqueue(ULKeyEvent.Create(key.IsDown ? ULKeyEventType.RawKeyDown : ULKeyEventType.KeyUp,
             modifiers, code, 0, "", "", isKeypad: false, isAutoRepeat: key.RepeatCount > 0, isSystemKey: false));
 
