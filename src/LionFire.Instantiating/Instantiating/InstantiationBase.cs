@@ -236,7 +236,7 @@ public abstract class InstantiationBase<TTemplate, TTemplateHandle, TState>
     //#if !AOT && !UNITY // Unity crashes with contravariant IReadHandle -- commented out the generic part of RH<>
     IReadHandleBase<ITemplate> IHasRTemplate.RTemplate => (IReadHandleBase<ITemplate>)RTemplate;
 
-    public bool ShouldSerializeRTemplate() => rTemplate != null;
+    public virtual bool ShouldSerializeRTemplate() => rTemplate != null;
 
     IReadHandleBase<TTemplate> ITemplateParameters<TTemplate>.RTemplate { get => RTemplate; set => RTemplate = (TTemplateHandle)value; }
 
