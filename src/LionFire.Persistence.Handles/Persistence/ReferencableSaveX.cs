@@ -44,13 +44,11 @@ public static class ReferenceableSaveExtensions
         {
             IReadHandle readHandle = referencable as IReadHandle;
 
-            IReadHandle<object> r = (IReadHandle<object>)referencable.GetExistingReadHandle();
-
-            var value = r.Value; // Potentially BLOCKING
-
+            // Reads what is there now only if that's the only way to know the type. It blocks, and the read handle that all share would keep the
+            // old value: where several packages have an asset of that name, that of another one.
             Type type = (readHandle?.Type) 
                 ?? (referencable.Reference as ITypedReference)?.Type 
-                ?? value?.GetType()
+                ?? ((IReadHandle<object>)referencable.GetExistingReadHandle())?.Value?.GetType()
                 ?? throw new ArgumentException($"{nameof(referencable)} must be of type {typeof(ITypedReference).Name} or resolve to a non-default value via IReadHandle<object>.Value.");
 
             object initialValue;
