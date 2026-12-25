@@ -1,79 +1,28 @@
-﻿// REVIEW - Consider using DelegateCommand from Microsoft.Practices.Prism.Commands
-
-// Retrieved from http://blogs.msdn.com/b/morgan/archive/2010/06/24/simplifying-commands-in-mvvm-and-wpf.aspx
-// on May 3, 2012
-
-// THIS SOFTWARE COMES "AS IS", WITH NO WARRANTIES.  THIS
-// MEANS NO EXPRESS, IMPLIED OR STATUTORY WARRANTY, INCLUDING
-// WITHOUT LIMITATION, WARRANTIES OF MERCHANTABILITY OR FITNESS
-// FOR A PARTICULAR PURPOSE OR ANY WARRANTY OF TITLE OR
-// NON-INFRINGEMENT.
-//
-// MICROSOFT WILL NOT BE LIABLE FOR ANY DAMAGES RELATED TO
-// THE SOFTWARE, INCLUDING DIRECT, INDIRECT, SPECIAL,
-// CONSEQUENTIAL OR INCIDENTAL DAMAGES, TO THE MAXIMUM EXTENT
-// THE LAW PERMITS, NO MATTER WHAT LEGAL THEORY IT IS
-// BASED ON.
-
-
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Windows.Input;
 using LionFire.UI.Commands;
 
-namespace LionFire.Avalon // RENAME LionFire.UI.Commands
+namespace LionFire.Avalon; // RENAME LionFire.UI.Commands
+
+/// <summary>A command made of a method to run, and one that says whether it may run now. Without the second it always may.</summary>
+public class LionDelegateCommand(Action<object?> executeMethod, Predicate<object?>? canExecuteMethod) : ICommand
 {
-    /// <summary>
-    /// Implements ICommand in a delegate friendly way
-    /// </summary>
-    public class LionDelegateCommand : ICommand
+    private readonly Action<object?> execute = executeMethod ?? throw new ArgumentNullException(nameof(executeMethod));
+
+    public LionDelegateCommand(Action<object?> executeMethod) : this(executeMethod, null) { }
+
+    public LionDelegateCommand(Action executeMethod, Func<bool> canExecuteMethod) : this(_ => executeMethod(), _ => canExecuteMethod()) { }
+
+    public void Execute(object? parameter) => execute(parameter);
+
+    public bool CanExecute(object? parameter) => canExecuteMethod?.Invoke(parameter) ?? true;
+
+    /// <summary>Which commands can run may change with anything the user does, so the UI framework's command manager tells when to ask again.</summary>
+    public event EventHandler? CanExecuteChanged
     {
-        /// <summary>
-        /// Create a command that can always be executed
-        /// </summary>
-        /// <param name="executeMethod">The method to execute when the command is called</param>
-        public LionDelegateCommand(Action<object> executeMethod) : this(executeMethod, null) { }
-
-        /// <summary>
-        /// Create a delegate command which executes the canExecuteMethod before executing the executeMethod
-        /// </summary>
-        /// <param name="executeMethod"></param>
-        /// <param name="canExecuteMethod"></param>
-        public LionDelegateCommand(Action<object> executeMethod, Predicate<object> canExecuteMethod)
-        {
-            if (null == executeMethod)
-                throw new ArgumentNullException("executeMethod");
-
-            this._executeMethod = executeMethod;
-            this._canExecuteMethod = canExecuteMethod;
-        }
-
-        public LionDelegateCommand(Action executeMethod, Func<bool> canExecuteMethod) : this(_ => executeMethod(), _ => canExecuteMethod())
-        {
-        }
-
-
-        public bool CanExecute(object parameter)
-        {
-            return (null == _canExecuteMethod) ? true : _canExecuteMethod(parameter);
-        }
-
-        public event EventHandler CanExecuteChanged
-        {
-            add { LionFireCommandManager.RequerySuggested += value; }
-            remove { LionFireCommandManager.RequerySuggested -= value; }
-        }
-
-        public void Execute(object parameter)
-        {
-            _executeMethod(parameter);
-        }
-
-        private Predicate<object> _canExecuteMethod;
-        private Action<object> _executeMethod;
-
-        public void RaiseCanExecuteChanged() =>  LionFireCommandManager.InvalidateRequerySuggested();
+        add => LionFireCommandManager.RequerySuggested += value;
+        remove => LionFireCommandManager.RequerySuggested -= value;
     }
+
+    public void RaiseCanExecuteChanged() => LionFireCommandManager.InvalidateRequerySuggested();
 }
