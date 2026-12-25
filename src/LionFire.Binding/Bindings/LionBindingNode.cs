@@ -22,6 +22,7 @@ using Microsoft.Extensions.Logging;
 using LionFire.MultiTyping;
 using LionFire.Structures;
 using LionFire.Dependencies;
+using System.Runtime.CompilerServices;
 
 namespace LionFire.Bindings
 {
@@ -29,7 +30,10 @@ namespace LionFire.Bindings
     public class LionBindingNode : INotifyCollectionChanged, IDisposable
     {
 
-        private static List<LionBindingNode> Bindings = new List<LionBindingNode>();
+        /// <summary>
+        /// Keeps a binding that nobody else holds for as long as the object it is attached to, and no longer.
+        /// </summary>
+        private static readonly ConditionalWeakTable<object, List<LionBindingNode>> Bindings = new();
         private static object bindingsLock = new object();
 
         #region Configuration
@@ -940,7 +944,7 @@ namespace LionFire.Bindings
             {
                 lock (bindingsLock)
                 {
-                    Bindings.Add(this);
+                    Bindings.GetOrCreateValue(bindingObject).Add(this);
                 }
             }
         }
@@ -1535,7 +1539,7 @@ namespace LionFire.Bindings
                 {
                     lock (bindingsLock)
                     {
-                        Bindings.Remove(this);
+                        if (Bindings.TryGetValue(bindingObject, out var nodes)) nodes.Remove(this);
                     }
                 }
                 #endregion
