@@ -89,6 +89,14 @@ public class ReadWriteHandlePassthrough<TValue, TReference>
     public TValue? ReadCacheValue => ReadWriteHandle.ReadCacheValue;
 
     public TValue? StagedValue { get => ReadWriteHandle.StagedValue; set => ReadWriteHandle.StagedValue = value; }
+    /// <summary>
+    /// What refers to a persisted object is written as the reference only. A copy of the object beside it would be out of date as soon as
+    /// the object changes, and reading it would write into the object that every other handle to it shares.
+    /// </summary>
+    public bool ShouldSerializeStagedValue() => Reference == null;
+    /// <summary>For files written before <see cref="ShouldSerializeStagedValue"/>.</summary>
+    public bool ShouldDeserializeStagedValue() => Reference == null;
+
     public bool HasStagedValue { get => ReadWriteHandle.HasStagedValue; set => ReadWriteHandle.HasStagedValue = value; }
 
     public ITask<IGetResult<TValue>> GetIfNeeded() => ReadWriteHandle.GetIfNeeded();

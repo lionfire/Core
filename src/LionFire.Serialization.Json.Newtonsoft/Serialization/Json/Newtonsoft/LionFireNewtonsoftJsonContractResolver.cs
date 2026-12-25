@@ -70,6 +70,12 @@ namespace LionFire.Serialization.Json.Newtonsoft
                 property.ShouldSerialize = o => declaredRule?.Invoke(o) != false && !IsEmptyOrNullCollection(property, o);
             }
 
+            // The counterpart of Newtonsoft's ShouldSerialize*(), which it has no convention for
+            if (member.DeclaringType.GetMethod("ShouldDeserialize" + member.Name, Type.EmptyTypes) is { } shouldDeserialize && shouldDeserialize.ReturnType == typeof(bool))
+            {
+                property.ShouldDeserialize = o => (bool)shouldDeserialize.Invoke(o, null);
+            }
+
             if (IsRenamed(property.DeclaringType, property.PropertyName, out var newJsonPropertyName))
             {
                 property.PropertyName = newJsonPropertyName;

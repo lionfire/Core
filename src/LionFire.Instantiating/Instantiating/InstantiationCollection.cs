@@ -32,12 +32,6 @@ namespace LionFire.Instantiating
 
         #endregion
 
-        #region Templates
-
-        public List<ITemplate> Templates { get; set; }
-
-        #endregion
-
         //public IEnumerator<IInstantiation> GetEnumerator()  base
         //{
         //    var x = (IEnumerable<KeyValuePair<string, IInstantiation>>)this;
@@ -124,13 +118,13 @@ namespace LionFire.Instantiating
         public void Add<TTemplate>(TTemplate template)
             where TTemplate : ITemplate
         {
-            // REVIEW - EXPERIMENTAL, 
-            // TODO FIXME - need to read from this list at instantiation time
-            var referencable = template as IReferenceable;
-            if (referencable == null || referencable.Reference == null)
+            if ((template as IReferenceable)?.Reference == null)
             {
-                Templates ??= new List<ITemplate>();
-                Templates.Add(template);
+                // Nothing to refer to, so the instantiation holds the template itself, and is saved with it.
+                IInstantiation inline = (template as IProvidesInstantiation)?.CreateInstantiation() ?? new Instantiation<TTemplate>();
+                inline.Template = template;
+                inline.Key = CreateKey(template);
+                base.Add(inline);
                 return;
             }
 
