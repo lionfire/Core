@@ -516,7 +516,9 @@ public class LockingMultiType : IMultiTyped, IMultiTypable // RENAME to MultiTyp
 
     // REVIEW From Legacy
 
-    private static Type GetSlotType(Type type)
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Type> slotTypes = new();
+    private static Type GetSlotType(Type type) => slotTypes.GetOrAdd(type, FindSlotType);
+    private static Type FindSlotType(Type type)
     {
 
         var attr = type.GetCustomAttributes(typeof(MultiTypeSlotAttribute), false).OfType<MultiTypeSlotAttribute>().FirstOrDefault();

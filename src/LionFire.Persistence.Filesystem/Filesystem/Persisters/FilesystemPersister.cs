@@ -131,7 +131,7 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
         FileStream fs;
         try
         {
-            l.LogInformation(FilesystemPersisterEventIds.OpenStream, "Opening Read Stream: {Path}", path);
+            l.LogDebug(FilesystemPersisterEventIds.OpenStream, "Opening Read Stream: {Path}", path);
             fs = new FileStream(path, FileMode.Open);
         }
         catch (IOException ex)
@@ -146,13 +146,13 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
     public override Task<string> ReadString(string path) => Task.Run(() =>
            {
                ReadAllTextC.IncrementWithContext();
-               l.LogInformation(FilesystemPersisterEventIds.ReadAllText, "Reading text: {Path}", path);
+               l.LogDebug(FilesystemPersisterEventIds.ReadAllText, "Reading text: {Path}", path);
                return File.ReadAllText(path, PersistenceOptions.Encoding);
            });
     public override Task<byte[]> ReadBytes(string path) => Task.Run(() =>
     {
         ReadAllBytesC.IncrementWithContext();
-        l.LogInformation(FilesystemPersisterEventIds.ReadAllBytes, "Reading bytes: {Path}", path);
+        l.LogDebug(FilesystemPersisterEventIds.ReadAllBytes, "Reading bytes: {Path}", path);
         return File.ReadAllBytes(path);
     });
 
@@ -166,7 +166,7 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
         //Execute<Stream>(() => // TODO: ResiliencePipeline
         //{
         //WriteStreamAttemptC.IncrementWithContext(); // TODO: Separate counter to track retries and this top level call, or else track failures somehow?
-        l.LogInformation(FilesystemPersisterEventIds.OpenStream, "Opening ReadWrite Stream: {Path}", path);
+        l.LogDebug(FilesystemPersisterEventIds.OpenStream, "Opening ReadWrite Stream: {Path}", path);
         return Task.FromResult<Stream>(new FileStream(path, replaceMode.ToFileMode()));
         //});
     }
@@ -178,7 +178,7 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
             Execute(() =>
             {
                 //WriteBytesAttemptC.IncrementWithContext(); // TODO: Separate counter to track retries and this top level call, or else track failures somehow?
-                l.LogInformation("Writing {Length} bytes to {Path}", bytes.Length, path);
+                l.LogDebug("Writing {Length} bytes to {Path}", bytes.Length, path);
                 File.WriteAllBytes(path, bytes);
             });
         });
@@ -189,7 +189,7 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
         Execute(() =>
         {
             //WriteTextAttemptC.IncrementWithContext(); // TODO: Separate counter to track retries and this top level call, or else track failures somehow?
-            l.LogInformation("Writing {Length} characters of text to {Path}", str.Length, path);
+            l.LogDebug("Writing {Length} characters of text to {Path}", str.Length, path);
             File.WriteAllText(path, str);
         });
     });
@@ -222,7 +222,7 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
         => Task.Run(() =>
         {
             ListC.IncrementWithContext();
-            l.LogInformation("GetFiles: {Path}, pattern: {Pattern}", dir, pattern);
+            l.LogDebug("GetFiles: {Path}, pattern: {Pattern}", dir, pattern);
             return System.IO.Directory.GetFiles(dir, pattern);
         });
 
@@ -235,7 +235,7 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
     public override Task CreateDirectory(string path) => Task.Run(() =>
     {
         CreateDirectoryC.IncrementWithContext();
-        l.LogInformation("Creating directory: {Path}", path);
+        l.LogDebug("Creating directory: {Path}", path);
         Directory.CreateDirectory(path);
     }); // TODO SECURITY - set permissions to all users writable
 
@@ -254,13 +254,13 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
     public Task<bool> FileExists(string path) => Task.Run(() =>
     {
         FileExistsC.IncrementWithContext();
-        l.LogInformation("Retrieving File Exists:  {Path}", path);
+        l.LogDebug("Retrieving File Exists:  {Path}", path);
         return File.Exists(path);
     });
     public override Task<bool> DirectoryExists(string path) => Task.Run(() =>
     {
         DirectoryExistsC.IncrementWithContext();
-        l.LogInformation("Retrieving Directory Exists:  {Path}", path);
+        l.LogDebug("Retrieving Directory Exists:  {Path}", path);
         return Directory.Exists(path);
     });
 
