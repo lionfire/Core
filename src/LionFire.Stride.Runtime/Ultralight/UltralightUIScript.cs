@@ -558,11 +558,23 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
             var button = Input.IsMouseButtonDown(Stride.Input.MouseButton.Left) ? ULMouseEventButton.Left : ULMouseEventButton.None;
             EnqueueMouse(ULMouseEventType.MouseMoved, position, button);
         }
+        // Not a press on the 3D view, which has uses of its own for this button.
+        if (Input.IsMouseButtonPressed(Stride.Input.MouseButton.Right) && IsPointerOverPage)
+        {
+            isRightDown = true;
+            EnqueueMouse(ULMouseEventType.MouseDown, position, ULMouseEventButton.Right);
+        }
+        if (isRightDown && !Input.IsMouseButtonDown(Stride.Input.MouseButton.Right))
+        {
+            isRightDown = false;
+            EnqueueMouse(ULMouseEventType.MouseUp, position, ULMouseEventButton.Right);
+        }
         if (Input.MouseWheelDelta != 0)
         {
             pendingInputEvents.ScrollEvents.Enqueue(new ULScrollEvent { Type = ULScrollEventType.ByPixel, DeltaY = (int)(Input.MouseWheelDelta * WheelPixels) });
         }
     }
+    private bool isRightDown;
     private const float WheelPixels = 60;
 #endif
 
