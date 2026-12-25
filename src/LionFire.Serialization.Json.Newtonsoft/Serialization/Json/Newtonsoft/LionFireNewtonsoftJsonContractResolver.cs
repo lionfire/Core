@@ -20,6 +20,9 @@ namespace LionFire.Serialization.Json.Newtonsoft
 
         public LionSerializeContext SerializationPurpose { get; set; }
 
+        /// <summary>If set, files can only make objects of these types. Set by <see cref="ListedTypes.ApplyTo"/>.</summary>
+        internal ListedTypes ListedTypes { get; set; }
+
         #endregion
 
         #region Construction
@@ -52,6 +55,13 @@ namespace LionFire.Serialization.Json.Newtonsoft
         #endregion
 
         #region (protected) IContractResolver Implementation
+
+        protected override JsonContract CreateContract(Type objectType)
+        {
+            var contract = base.CreateContract(objectType);
+            ListedTypes?.Restrict(contract);
+            return contract;
+        }
 
         protected override JsonProperty CreateProperty(MemberInfo member, MemberSerialization memberSerialization)
         {

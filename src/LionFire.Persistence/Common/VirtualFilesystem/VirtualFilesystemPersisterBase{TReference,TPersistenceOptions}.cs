@@ -590,7 +590,7 @@ public abstract partial class VirtualFilesystemPersisterBase<TReference, TPersis
                 if (stream != null) { result = attempt.Strategy.ToObject<T>(stream, operation, context); }
                 else { result = attempt.Strategy.ToObject<T>(bytes, operation, context); }
             }
-            catch (Exception ex) { throw new PermanentException(ex); }
+            catch (Exception ex) { throw new PermanentException($"{effectiveFSPath} can't be read: {ex.Message}", ex); }
 
             if (result.IsSuccess)
             {

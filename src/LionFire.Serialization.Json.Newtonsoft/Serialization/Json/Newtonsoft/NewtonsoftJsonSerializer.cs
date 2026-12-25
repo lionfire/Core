@@ -52,8 +52,9 @@ public class NewtonsoftJsonSerializer : SerializerBase<NewtonsoftJsonSerializer>
 
         if (serviceProvider.GetService(typeof(TypeNameRegistry)) != null && serviceProvider.GetService(typeof(KnownTypesBinder)) is KnownTypesBinder knownTypesBinder)
         {
-            PersistenceSettings.SerializationBinder = knownTypesBinder;
-            NetworkSettings.SerializationBinder = knownTypesBinder;
+            // A program that has set its own keeps it: see ListedTypes
+            PersistenceSettings.SerializationBinder ??= knownTypesBinder;
+            NetworkSettings.SerializationBinder ??= knownTypesBinder;
         }
     }
 
