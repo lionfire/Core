@@ -62,6 +62,11 @@ public class StrideGameService : IHostedService
     public string? WindowTitle { get; set; }
 
     /// <summary>
+    /// Stride's own console output, besides what goes to the logger. Always opens a console window if the program has none, as when it's started from a shortcut.
+    /// </summary>
+    public ConsoleLogMode ConsoleLogMode { get; set; } = ConsoleLogMode.Always;
+
+    /// <summary>
     /// Completes with the <see cref="Stride.Engine.Game"/> once its default scene (GameSettings.DefaultScene) is loaded,
     /// i.e. <c>Game.SceneSystem.SceneInstance</c> is set. Faults if the game fails to start.
     /// </summary>
@@ -131,7 +136,7 @@ public class StrideGameService : IHostedService
             using (game = new Game())
             {
                 game.ConsoleLogLevel = LogMessageType.Debug;
-                game.ConsoleLogMode = ConsoleLogMode.Always;
+                game.ConsoleLogMode = ConsoleLogMode;
                 game.WindowCreated += Game_WindowCreated;
                 game.Script.AddTask(SignalReadyWhenSceneLoaded);
                 game.Script.AddTask(PumpFrames);
