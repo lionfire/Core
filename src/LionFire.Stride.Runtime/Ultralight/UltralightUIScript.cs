@@ -538,12 +538,13 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
     }
 
 #if ULNet
+    /// <summary>Ultralight takes the mouse's position in CSS pixels, not the window's, which differ unless the page's scale is 1.</summary>
     private void EnqueueMouse(ULMouseEventType type, Stride.Core.Mathematics.Vector2 screenPosition, ULMouseEventButton button)
         => pendingInputEvents.MouseEvents.Enqueue(new ULMouseEvent
         {
             Type = type,
-            X = (int)(screenPosition.X * width),
-            Y = (int)(screenPosition.Y * height),
+            X = (int)(screenPosition.X * width / scale),
+            Y = (int)(screenPosition.Y * height / scale),
             Button = button,
         });
 
