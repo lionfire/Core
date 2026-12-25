@@ -338,11 +338,8 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
 
     }
 
-    ~UltralightUIScript()
-    {
-        View?.Dispose();
-        renderer?.Dispose();
-    }
+    // No finalizer: all instances share one renderer, which may only be disposed by the thread that made it. Also a headless simulation's
+    // scene has an instance, which never starts; when that was collected, its finalizer brought the client down.
 
     #endregion
 
