@@ -25,6 +25,7 @@ public static class ReleaseChannels
 
             yield return Beta;
             yield return Alpha;
+            yield return Prealpha;
 
             yield return Nightly;
             yield return AutoBuild;
@@ -60,6 +61,8 @@ public static class ReleaseChannels
 
     public static ReleaseChannel Beta = new ("Beta", "Beta", 2);
     public static ReleaseChannel Alpha = new ("Alpha", "Alpha", 3);
+    /// <summary>As early as Nightly.</summary>
+    public static ReleaseChannel Prealpha = new("Prealpha", "Prealpha", 4) { PortSlot = 11 };
     public static ReleaseChannel Nightly = new ("Nightly", "Nightly", 4);
     public static ReleaseChannel AutoBuild = new ("AutoBuild", "AutoBuild", 5);
     public static ReleaseChannel Test = new("Test", "Test", 6);
@@ -70,22 +73,22 @@ public static class ReleaseChannels
     public static ReleaseChannel InProcess = new("InProcess", "In process, for Local Development", 10);
 
     public static int? TryGetReleaseChannelPortOffset(string id)
-        => All.Where(r => r.Id == id).FirstOrDefault()?.Precedence;
+        => All.Where(r => r.Id == id).FirstOrDefault()?.PortSlot;
 
     /// <summary>
     /// Number of consecutive ports reserved for each release channel. A single silo instance uses a
     /// block of ports (HTTP+0, HTTPS+1, Orleans silo+2, gateway+3, dashboard+4, health+5), so channels
-    /// must be spaced by at least that many ports. The per-channel port offset is Precedence * this.
+    /// must be spaced by at least that many ports. The per-channel port offset is PortSlot * this.
     /// </summary>
     public static int PortBlockSize { get; set; } = 10;
 
     /// <summary>
-    /// The port offset for a release channel: Precedence * <see cref="PortBlockSize"/>.
+    /// The port offset for a release channel: PortSlot * <see cref="PortBlockSize"/>.
     /// Returns 0 for a null/unknown channel id.
     /// </summary>
     public static int GetChannelPortOffset(string? id)
-        => (id is null ? null : TryParse(id)?.Precedence) is int precedence
-            ? precedence * PortBlockSize
+        => (id is null ? null : TryParse(id)?.PortSlot) is int slot
+            ? slot * PortBlockSize
             : 0;
 
     //public static Dictionary<string, int> ReleaseChannelPortOffsets = new()

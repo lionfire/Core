@@ -147,6 +147,12 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
     /// </summary>
     public static double? PageScale { get; set; }
 
+    /// <summary>Folder for what the page keeps between runs (cookies, local storage). Null: "Cache" in <see cref="AssetDirectory"/>.</summary>
+    public static string? CacheDirectory { get; set; }
+
+    /// <summary>Folder for ultralight.log. Null: the system's temporary folder.</summary>
+    public static string? LogDirectory { get; set; }
+
     public const double AutomaticScaleHeight = 800;
 
     /// <summary>In CSS pixels. No scale makes the page smaller than this, unless the window itself is: pages are designed to fit in it.</summary>
@@ -316,7 +322,7 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
         renderer = new Renderer(cfg);
 #elif ULNet
         //UltralightNet.Logger.LogMessage = LoggerCallback;    // TODO
-        var logPath = Path.Combine(Path.GetTempPath(), "ultralight.log");
+        var logPath = Path.Combine(LogDirectory ?? Path.GetTempPath(), "ultralight.log");
         Logger.LogInformation("Ultralight log: {LogPath}", logPath);
         AppCoreMethods.ulEnableDefaultLogger(logPath);
         AppCoreMethods.SetPlatformFontLoader();
@@ -324,7 +330,7 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
 
         var cfg = new ULConfig();
 
-        cfg.CachePath = Path.Combine(AssetDirectory, "Cache") + Path.DirectorySeparatorChar;
+        cfg.CachePath = (CacheDirectory ?? Path.Combine(AssetDirectory, "Cache")) + Path.DirectorySeparatorChar;
         // Relative to the platform file system root (AssetDirectory) set above. Ultralight exits the process if it
         // can't load resources/icudt67l.dat, and an absolute path here doesn't resolve on Linux.
         cfg.ResourcePathPrefix = "resources/";
