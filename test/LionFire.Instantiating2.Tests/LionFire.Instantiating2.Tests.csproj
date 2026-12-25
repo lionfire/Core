@@ -5,7 +5,7 @@
 
     <IsPackable>false</IsPackable>
 
-    <LangVersion>8.0</LangVersion>
+    <LangVersion>latest</LangVersion>
 
     <Configurations>Debug;Release</Configurations>
   </PropertyGroup>
@@ -17,6 +17,10 @@
     <EmbeddedResource Remove="obj\**" />
     <None Remove="bin\**" />
     <None Remove="obj\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LionFire.Instantiating\LionFire.Instantiating.csproj" />
   </ItemGroup>
 
   <ItemGroup>

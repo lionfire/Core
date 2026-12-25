@@ -21,12 +21,16 @@ namespace LionFire.Serialization.Json.Newtonsoft;
 /// The names are the list's own, so a class can be renamed or moved without breaking files. Files from before the list have .NET's names, which
 /// are still read, for the types in the list only. When such a type is renamed or moved, give its former .NET name to <see cref="AddFormerName"/>.
 /// </para>
+/// <para>
+/// An object can't refer to another in the file ("$ref"). So none contains itself, which would end a program that goes through it with a stack overflow.
+/// </para>
 /// </remarks>
 public sealed class ListedTypes : ISerializationBinder
 {
     private readonly Names objects = new();
     private readonly Names values = new();
     private readonly HashSet<Type> parts = [];
+    private readonly List<(Type Type, Action<object> Check)> checks = [];
 
     /// <summary>Objects that a file can ask for by name</summary>
     public IReadOnlyDictionary<string, Type> Objects => objects.Types;
@@ -54,6 +58,21 @@ public sealed class ListedTypes : ISerializationBinder
         return this;
     }
 
+    /// <summary>All of the types in another list, but as parts: for JSON that has names of its own, or fewer.</summary>
+    public ListedTypes AddPartsOf(ListedTypes other)
+    {
+        parts.UnionWith(other.objects.Types.Values);
+        parts.UnionWith(other.parts);
+        return this;
+    }
+
+    /// <summary>Something to do with each <typeparamref name="T"/> once it was read, with all that is in it. If it throws, the file isn't read.</summary>
+    public ListedTypes AddCheck<T>(Action<T> check)
+    {
+        checks.Add((typeof(T), o => check((T)o)));
+        return this;
+    }
+
     /// <summary>A type that a file can name as the value of a member of type <see cref="Type"/>. That makes no object of it, but the program may.</summary>
     /// <exception cref="ArgumentException">The type or the name is in the list already.</exception>
     public ListedTypes AddValue(Type type, string name)
@@ -77,6 +96,7 @@ public sealed class ListedTypes : ISerializationBinder
         resolver.ListedTypes = this;
         settings.SerializationBinder = this;
         settings.Converters.Add(new TypeValueConverter(values));
+        settings.ReferenceResolverProvider = static () => new NoReferences();
     }
 
     #region ISerializationBinder
@@ -96,8 +116,13 @@ public sealed class ListedTypes : ISerializationBinder
     /// <summary>Keeps a file from making or changing an object where a member is declared with a type that isn't in the list.</summary>
     internal void Restrict(JsonContract contract)
     {
-        if (contract is JsonPrimitiveContract or JsonStringContract or JsonLinqContract || contract.Converter != null || IsAllowed(contract.UnderlyingType)) return;
-        contract.Converter = new Refusal(contract.UnderlyingType); // Also asked for an object that the member has already
+        if (contract is JsonPrimitiveContract or JsonStringContract or JsonLinqContract || contract.Converter != null) return;
+        if (!IsAllowed(contract.UnderlyingType) || contract is JsonDictionaryContract { DictionaryKeyType: { } key } && typeof(Type).IsAssignableFrom(key)) // Newtonsoft doesn't ask for keys, and has .NET look for the type
+        {
+            contract.Converter = new Refusal(contract.UnderlyingType); // Also asked for an object that the member has already
+            return;
+        }
+        foreach (var (type, check) in checks) if (type.IsAssignableFrom(contract.UnderlyingType)) contract.OnDeserializedCallbacks.Add((o, _) => check(o));
     }
 
     private bool IsAllowed(Type type)
@@ -113,6 +138,15 @@ public sealed class ListedTypes : ISerializationBinder
         public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
             => reader.TokenType == JsonToken.Null ? null
                 : throw new JsonSerializationException($"A file can't have a {type} here: it isn't in the program's list of types. Path '{reader.Path}'{(reader is IJsonLineInfo line && line.HasLineInfo() ? $", line {line.LineNumber}" : null)}.");
+    }
+
+    private sealed class NoReferences : IReferenceResolver
+    {
+        private static Exception Error(string reference) => new JsonSerializationException($"A file can't have references between its objects (\"$id\" and \"$ref\"), as with \"{reference}\".");
+        public object ResolveReference(object context, string reference) => throw Error(reference);
+        public void AddReference(object context, string reference, object value) => throw Error(reference);
+        public string GetReference(object context, object value) => throw Error(value.ToString() ?? "");
+        public bool IsReferenced(object context, object value) => false;
     }
 
     private sealed class TypeValueConverter(Names values) : JsonConverter

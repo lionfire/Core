@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace LionFire.Instantiating
 {
@@ -67,10 +68,14 @@ namespace LionFire.Instantiating
         /// Creates and adds the children of an instantiation (if there is one), then those of its template. A child that names a parent
         /// (<see cref="GetParentKey"/>) goes into the child with that key instead, once all the others are there.
         /// </summary>
+        /// <exception cref="InvalidOperationException">The template contains itself.</exception>
         internal static void AddChildren(object instance, ITemplate template, IInstantiation instantiation = null)
         {
+            // Templates name each other in files, which can come from anybody. A stack overflow would end the whole program.
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             var children = new List<IInstantiation>();
             if (instantiation != null && instantiation.HasChildren) children.AddRange(instantiation.Children.Values);
+            var ownCount = children.Count;
             if (template is IHierarchicalTemplate { Children: { } templateChildren }) children.AddRange(templateChildren.Values);
             if (children.Count == 0) return;
 
@@ -80,15 +85,17 @@ namespace LionFire.Instantiating
             }
 
             var added = new List<object>();
-            foreach (var child in children.Where(c => string.IsNullOrEmpty(c.GetParentKey())))
+            for (int i = 0; i < children.Count; i++)
             {
-                var childInstance = child.Create();
+                if (!string.IsNullOrEmpty(children[i].GetParentKey())) continue;
+                var childInstance = Create(i);
                 parent.Add(childInstance);
                 added.Add(childInstance);
             }
 
-            foreach (var child in children)
+            for (int i = 0; i < children.Count; i++)
             {
+                var child = children[i];
                 var parentKey = child.GetParentKey();
                 if (string.IsNullOrEmpty(parentKey)) continue;
 
@@ -98,9 +105,21 @@ namespace LionFire.Instantiating
                     l.LogError("Child '{child}' of '{template}' is left out: there is no '{parentKey}' to put it in.", child.Template, template, parentKey);
                     continue;
                 }
-                slot.Add(child.Create());
+                slot.Add(Create(i));
+            }
+
+            object Create(int i)
+            {
+                if (i < ownCount) return children[i].Create(); // An instantiation can have others of its own template in it
+                var within = templatesWithin ??= new(ReferenceEqualityComparer.Instance);
+                if (!within.Add(template)) throw new InvalidOperationException($"The template '{template}' contains itself.");
+                try { return children[i].Create(); }
+                finally { within.Remove(template); }
             }
         }
+
+        /// <summary>The templates whose own children are being created at the moment, each somewhere in another</summary>
+        [ThreadStatic] private static HashSet<ITemplate> templatesWithin;
 
         /// <summary>The key of the sibling that a child belongs in: its own choice, otherwise what its kind of template asks for. Null if it stays where it is.</summary>
         public static string GetParentKey(this IInstantiation child)

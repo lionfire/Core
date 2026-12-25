@@ -215,6 +215,7 @@ public abstract class InstantiationBase<TTemplate, TTemplateHandle, TState>
 
     //[Ignore]
     [Blocking]
+    [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)] // Otherwise Newtonsoft would fill in the one that RTemplate has loaded, which everybody has
     public TTemplate Template
     {
         get => template ?? (rTemplate == default ? default : rTemplate.Value);

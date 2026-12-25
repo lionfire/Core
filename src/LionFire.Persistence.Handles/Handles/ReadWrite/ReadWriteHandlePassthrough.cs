@@ -98,6 +98,8 @@ public class ReadWriteHandlePassthrough<TValue, TReference>
     public bool ShouldDeserializeStagedValue() => Reference == null;
 
     public bool HasStagedValue { get => ReadWriteHandle.HasStagedValue; set => ReadWriteHandle.HasStagedValue = value; }
+    public bool ShouldSerializeHasStagedValue() => Reference == null;
+    public bool ShouldDeserializeHasStagedValue() => Reference == null; // Otherwise it would change the handle that everybody has to this reference
 
     public ITask<IGetResult<TValue>> GetIfNeeded() => ReadWriteHandle.GetIfNeeded();
     public ITask<IGetResult<TValue>> GetOrInstantiateValue() => ReadWriteHandle.GetOrInstantiateValue();

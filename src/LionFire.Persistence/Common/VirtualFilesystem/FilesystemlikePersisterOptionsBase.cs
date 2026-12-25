@@ -32,5 +32,11 @@ namespace LionFire.Persistence.Filesystemlike
 
         public bool AutoCreateParentDirectories { get; set; } = true;
 
+        /// <summary>
+        /// A longer file, in bytes, isn't read to make an object from it, because it may come from somebody who wants the program to run out of
+        /// memory. Null: any length. It doesn't matter for reading a file's bytes or as a stream.
+        /// </summary>
+        public long? MaxObjectFileLength { get; set; }
+
     }
 }

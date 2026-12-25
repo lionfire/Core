@@ -6,7 +6,7 @@ namespace LionFire.Referencing
     public class NamedReference<TValue> : LocalReferenceBase<NamedReference<TValue>, TValue>
     {
         public override IEnumerable<string> AllowedSchemes => UriSchemes;
-        public static string[] UriSchemes = new string[] { TypeNameForScheme(typeof(TValue)) };
+        public static string[] UriSchemes => new string[] { TypeNameForScheme(typeof(TValue)) };
         public override string Scheme =>  TypeNameForScheme(typeof(TValue));
         public string SchemePrefix => Scheme + ":";
 
@@ -27,7 +27,7 @@ namespace LionFire.Referencing
         [SetOnce]
         public override string Key
         {
-            get => Key;
+            get => key;
             protected set
             {
                 if (this.key != null)
@@ -44,5 +44,7 @@ namespace LionFire.Referencing
 
         [SetOnce]
         public override string Path { get => Key; protected set => Key = value; }
+
+        protected override void InternalSetPath(string path) => key = path;
     }
 }

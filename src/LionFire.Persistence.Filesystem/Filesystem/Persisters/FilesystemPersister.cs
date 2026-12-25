@@ -158,6 +158,8 @@ public class FilesystemPersister : VirtualFilesystemPersisterBase<IFileReference
         return File.ReadAllBytes(path);
     });
 
+    protected override Task<long?> GetLength(string path) => Task.Run<long?>(() => new FileInfo(path) is { Exists: true } file ? file.Length : null);
+
     #endregion
 
     #region Write

@@ -147,10 +147,23 @@ public sealed class WholeFileTests : IDisposable
     private static readonly Lazy<FilesystemPersister> persister = new(() =>
     {
         LionFireEnvironment.IsMultiApplicationEnvironment = false; // The persister looks itself up in the application's services
-        var services = new ServiceCollection().AddLogging().AddOptions().AddPersisters().AddNewtonsoftJson().AddFilesystemPersister().BuildServiceProvider();
+        var services = new ServiceCollection().AddLogging().AddOptions().AddPersisters().AddNewtonsoftJson().AddFilesystemPersister()
+            .Configure<FilesystemPersisterOptions>(o => o.MaxObjectFileLength = 1_000_000).BuildServiceProvider();
         (DependencyContext.Current ??= new DependencyContext()).ServiceProvider = services;
         return services.GetRequiredService<FilesystemPersister>();
     });
+
+    [Fact]
+    public async Task F_A_file_that_is_too_long_is_not_read()
+    {
+        var (good, tooLong) = (PathOf("good.json", $"\"{new string('a', 999_998)}\""), PathOf("long.json", $"\"{new string('a', 999_999)}\""));
+
+        Assert.Equal(999_998, (await Persister().Retrieve<string>((IFileReference)new FileReference<string>(good))).Value!.Length);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Persister().Retrieve<string>((IFileReference)new FileReference<string>(tooLong)));
+        Assert.Contains(tooLong, error.Message);
+        Assert.Contains("1000001", error.Message);
+        Assert.Equal(1_000_001, (await Persister().Retrieve<byte[]>((IFileReference)new FileReference<byte[]>(tooLong))).Value!.Length); // Such as a picture
+    }
 
     [Fact]
     public async Task F_A_locked_file_is_given_up_after_a_few_seconds()

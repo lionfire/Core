@@ -384,6 +384,16 @@ public abstract partial class VirtualFilesystemPersisterBase<TReference, TPersis
         }
     }
 
+    /// <returns>A file's length in bytes, or null if there is none, or it isn't known without reading it</returns>
+    protected virtual Task<long?> GetLength(string path) => Task.FromResult<long?>(null);
+
+    /// <exception cref="PermanentException">It's longer than <see cref="FilesystemlikePersisterOptionsBase.MaxObjectFileLength"/>.</exception>
+    private async Task CheckLength(string path)
+    {
+        if (PersistenceOptions.MaxObjectFileLength is { } max && await GetLength(path).ConfigureAwait(false) is { } length && length > max)
+            throw new PermanentException($"{path} can't be read: it has {length} bytes, and {max} are allowed.");
+    }
+
     PersisterRetryOptions RetryOptions => (PersistenceOptions as IHas<PersisterRetryOptions>)?.Object ?? PersisterRetryOptions.Default;
 
 
@@ -529,7 +539,8 @@ public abstract partial class VirtualFilesystemPersisterBase<TReference, TPersis
 
             Stream stream = null;
 
-            
+            if (!noop) await CheckLength(effectiveFSPath).ConfigureAwait(false);
+
             if (typeof(T) == typeof(Stream) || attempt.Strategy?.ImplementsFromStream == true)
             {
                 stream = await new Func<Task<Stream>>(() => ReadStream(effectiveFSPath))
@@ -640,6 +651,7 @@ public abstract partial class VirtualFilesystemPersisterBase<TReference, TPersis
         if (!await Exists(path).ConfigureAwait(false)) bytes = null;
         else
         {
+            await CheckLength(path).ConfigureAwait(false);
             try
             {
                 bytes = await ReadBytes(path).ConfigureAwait(false);

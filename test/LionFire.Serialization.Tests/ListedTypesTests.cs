@@ -179,4 +179,57 @@ public class ListedTypesTests
         Assert.Contains(nameof(Hostile), Assert.ThrowsAny<JsonException>(() => JsonConvert.SerializeObject(new Ship { Extra = new Hostile() }, typeof(object), Settings())).Message);
         Assert.Contains(nameof(HostileController), Assert.ThrowsAny<JsonException>(() => JsonConvert.SerializeObject(new Ship { Controller = typeof(HostileController) }, typeof(object), Settings())).Message);
     }
+
+        [Theory]
+    [InlineData("""{"$id":"1","$type":"Ship","Part":{"$ref":"1"}}""")]
+    [InlineData("""{"$type":"Ship","Parts":[{"$type":"Ship","$id":"1"},{"$ref":"1"}]}""")]
+    [InlineData("""{"$type":"Ship","Engine":{"$ref":"1"}}""")]
+    [InlineData("""{"$type":"Ship","Engine":{"$id":"1"}}""")]
+    [InlineData("""{"$type":"Ship","Extra":{"$type":"List","$id":"1","$values":[{"$ref":"1"}]}}""")]
+    public void NoObjectRefersToAnother(string json)
+    {
+        var error = Assert.ThrowsAny<JsonException>(() => Read<object>(json));
+        Assert.Contains("can't have references", error.GetBaseException().Message);
+    }
+
+    public class ByType { public Dictionary<Type, string>? Names { get; set; } public IDictionary<Type, string>? Others { get; set; } }
+
+    [Theory]
+    [InlineData("Names")]
+    [InlineData("Others")]
+    public void NoTypeIsLookedUpForAKey(string member)
+    {
+        var settings = Settings(Types().Add<ByType>("ByType"));
+        Assert.ThrowsAny<JsonException>(() => JsonConvert.DeserializeObject<ByType>($$"""{"{{member}}":{"{{NotLoaded}}":"x"} }""", settings));
+        Assert.DoesNotContain(AppDomain.CurrentDomain.GetAssemblies(), a => a.GetName().Name == "System.Net.Mail");
+    }
+
+    [Fact]
+    public void WhatWasReadCanBeChecked()
+    {
+        var settings = Settings(Types().AddCheck<Engine>(e => { if (e.Power > 100) throw new InvalidOperationException("Too much"); }));
+        Assert.Equal(100, JsonConvert.DeserializeObject<Ship>("""{"Engine":{"Power":100}}""", settings)!.Engine!.Power);
+        Assert.Equal("Too much", Assert.Throws<InvalidOperationException>(() => JsonConvert.DeserializeObject<Ship>("""{"Parts":[{"$type":"EngineBox","Content":{"Power":101}}]}""", settings)).Message);
+    }
+
+    [Fact]
+    public void AListCanHaveThePartsOfAnother()
+    {
+        var settings = Settings(new ListedTypes().Add<Station>("Base").AddPartsOf(Types()));
+        Assert.Equal(3, JsonConvert.DeserializeObject<Ship>("""{"Engine":{"Power":3}}""", settings)!.Engine!.Power);
+        Assert.ThrowsAny<JsonException>(() => JsonConvert.DeserializeObject<object>("""{"$type":"Ship"}""", settings));
+        Assert.ThrowsAny<JsonException>(() => JsonConvert.DeserializeObject<Ship>("""{"Hostile":{"Command":"x"}}""", settings));
+    }
+
+    [Fact]
+    public void ANamedReferenceHasItsKey()
+    {
+        var reference = new LionFire.Referencing.NamedReference<Ship>("One");
+        Assert.Equal("One", reference.Key);
+        Assert.Equal("One", reference.Path);
+        Assert.EndsWith(":One", reference.Url);
+        Assert.Equal(reference, reference.Clone());
+        Assert.Equal("Two", reference.CloneWithPath("Two").Key);
+        Assert.Null(new LionFire.Referencing.NamedReference<Ship>().Key);
+    }
 }
