@@ -307,7 +307,7 @@ public class VosPersister : SerializingPersisterBase<VosPersisterOptions>, IPers
                 try
                 {
                     childResult = (await rh.Get().ConfigureAwait(false));
-                    l.Info(childResult?.ToString() + " " + rh.Reference + $" (for {referencable.Reference})"); // TEMP log level
+                    l.LogDebug("{Result} {Reference} (for {Requested})", childResult, rh.Reference, referencable.Reference);
                 }
                 finally
                 {
@@ -408,7 +408,7 @@ public class VosPersister : SerializingPersisterBase<VosPersisterOptions>, IPers
             if (!anyMounts)
             {
                 resultForNoChildResults.Flags |= TransferResultFlags.MountNotAvailable;
-                l.Info(resultForNoChildResults.ToString() + $" (for {referencable.Reference}) "); // TEMP log level
+                l.LogDebug("{Result} (for {Requested})", resultForNoChildResults, referencable.Reference);
             }
             else
             {

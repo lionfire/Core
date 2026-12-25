@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -36,13 +37,15 @@ public interface ITemplateInstance<TTemplate> : ITemplateInstance, IInstanceForS
 
 public static class ITemplateInstanceExtensions
 {
-    private static PropertyInfo GetTemplateProperty(ITemplateInstance obj)
+    private static readonly ConcurrentDictionary<Type, PropertyInfo> templateProperties = new();
+    private static PropertyInfo GetTemplateProperty(ITemplateInstance obj) => templateProperties.GetOrAdd(obj.GetType(), FindTemplateProperty);
+    private static PropertyInfo FindTemplateProperty(Type type)
     {
-        foreach (var pi in obj.GetType().GetProperties().Where(p => p.Name == "Template"))
+        foreach (var pi in type.GetProperties().Where(p => p.Name == "Template"))
         {
             if (pi.PropertyType == typeof(ITemplate) || typeof(ITemplate).IsAssignableFrom(pi.PropertyType)) return pi;
         }
-        throw new Exception("Template property that returns ITemplate or derived type not found on object of type " + obj.GetType().FullName);
+        throw new Exception("Template property that returns ITemplate or derived type not found on object of type " + type.FullName);
     }
     public static ITemplate GetTemplate(this ITemplateInstance templateInstance)
     {

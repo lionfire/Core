@@ -18,9 +18,9 @@ public class ServerGamePlatform : ReferenceBase, IGamePlatformEx
 
     public string DefaultAppDirectory => throw new NotImplementedException();
 
-    // Reference:
-    // - https://diamondlobby.com/server-tick-rates/
-    public double TicksPerSecond { get; set; } = 128;
+    /// <summary>As often as physics (<see cref="LionFire.Stride_.Runtime.StrideServerConfig.PhysicsSimulationRate"/>): between its steps nothing moves.</summary>
+    /// <remarks>For comparison: https://diamondlobby.com/server-tick-rates/</remarks>
+    public double TicksPerSecond { get; set; } = LionFire.Stride_.Runtime.StrideServerConfig.PhysicsSimulationRate;
 
     #endregion
 
