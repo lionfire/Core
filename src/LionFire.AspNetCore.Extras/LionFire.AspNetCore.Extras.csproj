@@ -12,6 +12,8 @@
     <PackageReference Include="AspNetCore.HealthChecks.UI.Client" />
     <PackageReference Include="AspNetCore.HealthChecks.UI.InMemory.Storage" />
     <PackageReference Include="AspNetCore.HealthChecks.UI.SQLite.Storage" />
+    <!-- HealthChecks.UI 9.0 uses it without saying so. It used to arrive via KubernetesClient, but not since version 17. -->
+    <PackageReference Include="IdentityModel" />
     <PackageReference Include="MudBlazor" />
   </ItemGroup>
 
