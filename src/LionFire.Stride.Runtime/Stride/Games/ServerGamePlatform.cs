@@ -89,9 +89,8 @@ public class ServerGamePlatform : ReferenceBase, IGamePlatformEx
     }
     PeriodicTimer PeriodicTimer;
 
-    public void Exit()
-    {
-    }
+    /// <summary>The loop in <see cref="Run"/> ends instead of ticking again.</summary>
+    public void Exit() => Exiting = true;
     #endregion
 
     #region Stubs for headless

@@ -149,6 +149,13 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
 
     public const double AutomaticScaleHeight = 800;
 
+    /// <summary>In CSS pixels. No scale makes the page smaller than this, unless the window itself is: pages are designed to fit in it.</summary>
+    public const double MinPageWidth = 1000, MinPageHeight = 600;
+
+    /// <summary>The largest scale at which the page still has its minimum size.</summary>
+    public static double GetMaxPageScale(double windowWidth, double windowHeight)
+        => Math.Max(1, Math.Min(windowWidth / MinPageWidth, windowHeight / MinPageHeight));
+
     /// <summary>
     /// Optional: tells from the page's address whether the page wants the keyboard for itself (a menu, as opposed to a
     /// HUD over a running game). A focused text field always does.
@@ -756,7 +763,7 @@ public class UltralightUIScript : SyncScript, ISceneOverlay
     {
         var target = GraphicsDevice.Presenter?.BackBuffer;
         var size = target != null ? new Size(target.Width, target.Height) : new Size((int)UIComponent.Resolution.X, (int)UIComponent.Resolution.Y);
-        return ((uint)Math.Max(1, size.Width), (uint)Math.Max(1, size.Height), PageScale ?? Math.Max(1, Math.Round(size.Height / AutomaticScaleHeight, 2)));
+        return ((uint)Math.Max(1, size.Width), (uint)Math.Max(1, size.Height), Math.Min(PageScale ?? Math.Max(1, Math.Round(size.Height / AutomaticScaleHeight, 2)), GetMaxPageScale(size.Width, size.Height)));
     }
 
     /// <summary>One pixel of the page per pixel of the window.</summary>
