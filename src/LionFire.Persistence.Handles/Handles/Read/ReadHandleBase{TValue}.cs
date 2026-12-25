@@ -172,6 +172,7 @@ public abstract class ReadHandleBase<TReference, TValue>
         if (!EqualityComparer<TValue>.Default.Equals(initialReadCacheValue,default))
         {
             ReadCacheValue = initialReadCacheValue; // REVIEW nullability
+            HasValue = true;
         }
         // FUTURE: In the future, we may want to do something special here, like set something along the lines of PersistenceFlags.SetByUser
     }
