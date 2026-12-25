@@ -684,7 +684,8 @@ public class MultiTyped : IMultiTyped, IMultiTypable
 
     public IEnumerable<Type> Types => TypeDict == null ? Enumerable.Empty<Type>() : TypeDict.Keys;
 
-    /// <remarks>Can be set so that it survives saving and loading. Every object then gets the slot of its own type.</remarks>
+    /// <remarks>Can be set so that it survives saving and loading. Every object then gets the slot of its own type. A deep copy doesn't get them, as before.</remarks>
+    [LionFire.Copying.Assignment(LionFire.Copying.AssignmentMode.Ignore)]
     public IEnumerable<object> SubTypes
     {
         get => TypeDict?.Values ?? Enumerable.Empty<object>();
