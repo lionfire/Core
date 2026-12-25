@@ -12,9 +12,9 @@ namespace LionFire.Stride_.Runtime;
 public static class StrideServerConfig
 {
     /// <summary>
-    /// Number of simulations to run per second.
+    /// Number of simulations to run per second. Stride doesn't interpolate between them, so fewer than a screen's refresh rate shows as stutter.
     /// </summary>
-    public const int PhysicsSimulationRate = 30;
+    public const int PhysicsSimulationRate = 60;
 
     // Note: do not use TimeSpan.FromSeconds because it is less precise in calculating the time for some reason.
     public static readonly TimeSpan PhysicsFixedTimeStep = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / PhysicsSimulationRate);
