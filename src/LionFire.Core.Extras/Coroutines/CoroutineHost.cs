@@ -370,16 +370,20 @@ rp != null)
             return false;
         }
 
+        /// <summary>Runs what is due, by the clock.</summary>
         public bool Execute(int maxItems = -1)
         {
-            if (SingleThread) VerifyThread();
-
             long lastTickCount = _lastTickCount;
+            _lastTickCount = Stopwatch.GetTimestamp();
+            return Execute(_lastTickCount - lastTickCount, maxItems);
+        }
 
-            long currentTicks = _lastTickCount = Stopwatch.GetTimestamp();
-            long elapsedTicks = currentTicks - lastTickCount;
+        /// <summary>Runs what is due after so much time, for one who has a time of their own, such as a simulation that can be paused.</summary>
+        public bool Execute(TimeSpan elapsed, int maxItems = -1) => Execute(elapsed.ToStopwatchTicks(), maxItems);
 
-            var currentTime = TimeSpan.FromTicks(currentTicks);
+        private bool Execute(long elapsedTicks, int maxItems)
+        {
+            if (SingleThread) VerifyThread();
 
             var activeQueue = queueIndex == 0 ? queue : queue2;
             var inactiveQueue = queueIndex != 0 ? queue : queue2;
