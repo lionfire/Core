@@ -93,6 +93,28 @@ public class StrideRuntimeServer : StrideRuntime<HeadlessSceneSystem>, IGameSett
     //    //Console.WriteLine($"Performing raycast: {(result.Succeeded ? "hit" : "miss")}");
     //}
 
+    #region Ticks
+
+    /// <summary>
+    /// For tests: one tick follows the other without waiting for the clock, and in each exactly one step of the physics engine passes. So a match
+    /// takes only as long as the computer needs for it. Can be set while the simulation runs, but not taken back. Not for one with clients, which
+    /// go by the clock.
+    /// </summary>
+    public bool IsUnclocked
+    {
+        get => isUnclocked;
+        set => isUnclocked = value || (isUnclocked ? throw new InvalidOperationException("Its time is ahead of the clock.") : false);
+    }
+    private volatile bool isUnclocked;
+
+    protected override void RawTickProducer()
+    {
+        if (isUnclocked) HeadlessRawTick(StrideServerConfig.PhysicsFixedTimeStep);
+        else base.RawTickProducer();
+    }
+
+    #endregion
+
     public override Task Run(GameContext? context = null)
     {
 
@@ -100,6 +122,7 @@ public class StrideRuntimeServer : StrideRuntime<HeadlessSceneSystem>, IGameSett
         if (gamePlatform is ServerGamePlatform serverGamePlatform)
         {
             serverGamePlatform.RunCallback = Tick;
+            serverGamePlatform.IsUnclocked = () => isUnclocked;
         }
 
         return base.Run(context);

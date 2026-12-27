@@ -22,6 +22,9 @@ public class ServerGamePlatform : ReferenceBase, IGamePlatformEx
     /// <remarks>For comparison: https://diamondlobby.com/server-tick-rates/</remarks>
     public double TicksPerSecond { get; set; } = LionFire.Stride_.Runtime.StrideServerConfig.PhysicsSimulationRate;
 
+    /// <summary>Whether to go on at once instead of waiting for the clock.</summary>
+    internal Func<bool> IsUnclocked { get; set; } = () => false;
+
     #endregion
 
     #region Lifecycle
@@ -71,7 +74,8 @@ public class ServerGamePlatform : ReferenceBase, IGamePlatformEx
             {
                 while (true)
                 {
-                    await PeriodicTimer.WaitForNextTickAsync();
+                    if (IsUnclocked()) await Task.Yield();
+                    else await PeriodicTimer.WaitForNextTickAsync();
                     if (Exiting)
                     {
                         Destroy();
